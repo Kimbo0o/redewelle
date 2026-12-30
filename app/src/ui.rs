@@ -20,9 +20,10 @@ use tauri::{
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::{
-    State,
+    Job, State,
     audio::{self, Microphone},
     log,
+    model::MODELS,
     platform::{Current, Platform},
 };
 
@@ -30,8 +31,9 @@ const READY: Image<'_> = include_image!("icons/tray-bereit.png");
 const LISTENING: Image<'_> = include_image!("icons/tray-hoert-zu.png");
 const WORKING: Image<'_> = include_image!("icons/tray-verarbeitet.png");
 
-const OVERLAY_WIDTH: f64 = 190.0;
-const OVERLAY_HEIGHT: f64 = 48.0;
+/// Samt durchsichtigem Rand für den Schatten.
+const OVERLAY_WIDTH: f64 = 340.0;
+const OVERLAY_HEIGHT: f64 = 90.0;
 const ERROR_TIME: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Debug, PartialEq)]
@@ -106,20 +108,23 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let overlay = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
         .title("whispr")
         .inner_size(OVERLAY_WIDTH, OVERLAY_HEIGHT)
-        .resizable(false)
         .decorations(false)
+        .transparent(true)
+        .shadow(false)
         .always_on_top(true)
         .skip_taskbar(true)
         .focusable(false)
         .focused(false)
         .visible(false)
         .build()?;
+    // Ohne Rahmen kann der Benutzer die Größe ohnehin nicht ändern. Mit `resizable(false)`
+    // vergrößert GTK das Fenster auf mindestens 200 Pixel Höhe.
     // Unten in der Mitte. Wayland ignoriert das und entscheidet selbst.
     if let Some(monitor) = overlay.primary_monitor()? {
         let size = monitor.size().to_logical::<f64>(monitor.scale_factor());
         overlay.set_position(tauri::LogicalPosition::new(
             (size.width - OVERLAY_WIDTH) / 2.0,
-            size.height - OVERLAY_HEIGHT - 100.0,
+            size.height - OVERLAY_HEIGHT - 80.0,
         ))?;
     }
 
@@ -197,7 +202,7 @@ pub fn open_settings(app: &AppHandle) {
     thread::spawn(move || {
         let window = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::default())
             .title("whispr – Einstellungen")
-            .inner_size(440.0, 380.0)
+            .inner_size(440.0, 460.0)
             .resizable(false)
             .build();
         if let Err(e) = window {
@@ -213,6 +218,9 @@ pub struct SettingsView {
     microphone: Option<String>,
     microphones: Vec<Microphone>,
     autostart: bool,
+    model: String,
+    /// Kennung und Beschriftung.
+    models: Vec<(&'static str, &'static str)>,
     status: StatusView,
 }
 
@@ -230,6 +238,8 @@ pub fn settings(app: AppHandle) -> Result<SettingsView, String> {
         microphone: state.config.lock().unwrap().microphone.clone(),
         microphones: audio::microphones()?,
         autostart: state.config.lock().unwrap().autostart,
+        model: state.config.lock().unwrap().model.clone(),
+        models: MODELS.iter().map(|m| (m.id, m.label)).collect(),
         status: StatusView {
             kind: status.kind(),
             text: status.text(),
@@ -245,6 +255,20 @@ pub fn set_microphone(app: AppHandle, id: Option<String>) -> Result<(), String> 
     config
         .save(&state.config_path)
         .map_err(|e| format!("Einstellungen nicht gespeichert: {e}"))
+}
+
+#[tauri::command(async)]
+pub fn set_model(app: AppHandle, id: String) -> Result<(), String> {
+    let state = app.state::<State>();
+    {
+        let mut config = state.config.lock().unwrap();
+        config.model = id;
+        config
+            .save(&state.config_path)
+            .map_err(|e| format!("Einstellungen nicht gespeichert: {e}"))?;
+    }
+    // Gleich laden, damit der Download nicht erst beim nächsten Diktat beginnt.
+    state.jobs.send(Job::Prepare).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]

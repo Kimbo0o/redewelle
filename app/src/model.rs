@@ -9,22 +9,59 @@ use std::{
 use sha2::{Digest, Sha256};
 
 pub struct Model {
+    pub id: &'static str,
+    /// So heißt es in den Einstellungen.
+    pub label: &'static str,
     pub file: &'static str,
     pub url: &'static str,
     pub size: u64,
     pub sha256: &'static str,
 }
 
-/// Mehrsprachiges `base`. Für ein anderes Modell genügt ein anderer Eintrag (ADR 0002).
-pub const MODEL: Model = Model {
-    file: "ggml-base.bin",
-    url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin",
-    size: 147_951_465,
-    sha256: "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+/// Mehrsprachige Whisper-Modelle, das genaueste zuerst (ADR 0002).
+pub const MODELS: [Model; 3] = [
+    Model {
+        id: "large-v3-turbo",
+        label: "Genau (574 MB, braucht eine Grafikkarte)",
+        file: "ggml-large-v3-turbo-q5_0.bin",
+        url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+        size: 574_041_195,
+        sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+    },
+    Model {
+        id: "small",
+        label: "Ausgewogen (488 MB)",
+        file: "ggml-small.bin",
+        url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin",
+        size: 487_601_967,
+        sha256: "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+    },
+    Model {
+        id: "base",
+        label: "Klein (148 MB, ungenauer)",
+        file: "ggml-base.bin",
+        url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin",
+        size: 147_951_465,
+        sha256: "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+    },
+];
+
+/// Unter Windows rechnet whispr bisher nur auf dem Prozessor, dort wäre das große zu langsam.
+pub const DEFAULT_MODEL: &str = if cfg!(target_os = "windows") {
+    "small"
+} else {
+    "large-v3-turbo"
 };
+
+/// Eine unbekannte Kennung ergibt das genaueste Modell.
+pub fn find(id: &str) -> &'static Model {
+    MODELS.iter().find(|m| m.id == id).unwrap_or(&MODELS[0])
+}
 
 /// Silero VAD, erkennt, ob überhaupt gesprochen wird.
 pub const SPEECH_MODEL: Model = Model {
+    id: "silero-vad",
+    label: "",
     file: "ggml-silero-v6.2.0.bin",
     url: "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin",
     size: 885_098,
@@ -85,11 +122,19 @@ mod tests {
     use super::*;
 
     const TEST: Model = Model {
+        id: "test",
+        label: "",
         file: "test.bin",
         url: "",
         size: 3,
         sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     };
+
+    #[test]
+    fn default_model_exists() {
+        assert_eq!(find(DEFAULT_MODEL).id, DEFAULT_MODEL);
+        assert_eq!(find("gibt es nicht").id, MODELS[0].id);
+    }
 
     #[test]
     fn keeps_only_verified_downloads() {

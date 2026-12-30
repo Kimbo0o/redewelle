@@ -28,8 +28,8 @@ pub enum Event {
     Failed(String),
 }
 
-enum Job {
-    /// Modell bereitstellen, bevor zum ersten Mal gesprochen wird.
+pub enum Job {
+    /// Gewähltes Modell bereitstellen, bevor gesprochen wird.
     Prepare,
     Transcribe(Vec<f32>, Target),
 }
@@ -39,6 +39,7 @@ pub struct State {
     config_path: PathBuf,
     data_dir: PathBuf,
     platform: OnceLock<Current>,
+    jobs: mpsc::Sender<Job>,
 }
 
 /// Meldungen mit Zeitstempel. Erkannter Text gehört hier nicht hinein.
@@ -69,6 +70,7 @@ fn main() {
             ui::settings,
             ui::set_microphone,
             ui::set_autostart,
+            ui::set_model,
             ui::change_hotkey
         ])
         .setup(|app| {
@@ -83,16 +85,17 @@ fn main() {
             if let Err(e) = ui::apply_autostart(app.handle(), config.autostart) {
                 log(&e);
             }
+            let (jobs, queue) = mpsc::channel();
             app.manage(State {
                 config: Mutex::new(config),
                 config_path,
                 data_dir: data_dir.clone(),
                 platform: OnceLock::new(),
+                jobs: jobs.clone(),
             });
             ui::create(app.handle())?;
 
             let (events, received) = mpsc::channel();
-            let (jobs, queue) = mpsc::channel();
             let _ = jobs.send(Job::Prepare);
             let handle = app.handle().clone();
             thread::spawn(move || record(&handle, &received, &jobs));
@@ -165,31 +168,38 @@ fn record(app: &AppHandle, events: &mpsc::Receiver<Event>, jobs: &mpsc::Sender<J
 
 /// Wandelt Aufnahmen der Reihe nach um und fügt den Text ein.
 fn work(app: &AppHandle, jobs: &mpsc::Receiver<Job>) {
-    let mut transcriber = None;
+    let mut loaded = None;
     for job in jobs {
-        let result = handle(app, &mut transcriber, job);
+        let result = handle(app, &mut loaded, job);
         ui::finish(app, result);
     }
 }
 
-fn handle(app: &AppHandle, transcriber: &mut Option<Transcriber>, job: Job) -> Result<(), String> {
+fn handle(
+    app: &AppHandle,
+    loaded: &mut Option<(&'static str, Transcriber)>,
+    job: Job,
+) -> Result<(), String> {
     let state = app.state::<State>();
+    let model = model::find(&state.config.lock().unwrap().model);
     // Nach einem gescheiterten Download versucht es der nächste Tastendruck erneut.
-    let transcriber = match transcriber {
-        Some(ready) => ready,
-        None => {
+    let transcriber = match loaded {
+        Some((id, ready)) if *id == model.id => ready,
+        _ => {
             let mut shown = None;
             let models = state.data_dir.join("models");
             let speech = model::SPEECH_MODEL.ensure(&models, |_| ())?;
-            let path = model::MODEL.ensure(&models, |done| {
-                let percent = done * 100 / model::MODEL.size;
+            let path = model.ensure(&models, |done| {
+                let percent = done * 100 / model.size;
                 if shown.replace(percent) != Some(percent) {
                     ui::show(app, Status::Downloading(percent));
                 }
             })?;
-            let loaded = transcriber.insert(Transcriber::load(&path, &speech)?);
-            log("Modell geladen");
-            loaded
+            // Das alte Modell zuerst freigeben, damit nie zwei im Speicher liegen.
+            *loaded = None;
+            let ready = Transcriber::load(&path, &speech)?;
+            log(&format!("Modell geladen: {}", model.id));
+            &mut loaded.insert((model.id, ready)).1
         }
     };
     let Job::Transcribe(samples, target) = job else {

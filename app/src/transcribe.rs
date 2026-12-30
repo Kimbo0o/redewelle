@@ -113,8 +113,8 @@ mod tests {
         .collect()
     }
 
-    /// Braucht einen Ordner mit beiden Modellen und `test.wav` (16 kHz, mono, 16 Bit):
-    /// `WHISPR_TEST_DIR=… cargo test --release -- --ignored --nocapture hears_only_speech`
+    /// Braucht einen Ordner mit den Modellen und `test.wav` (16 kHz, mono, 16 Bit):
+    /// `WHISPR_TEST_MODEL=base WHISPR_TEST_DIR=… cargo test --release -- --ignored --nocapture hears_only_speech`
     #[test]
     #[ignore = "braucht Modelle und Aufnahme"]
     fn hears_only_speech() {
@@ -128,7 +128,9 @@ mod tests {
             .collect();
         let load = |model: &crate::model::Model| dir.join(model.file);
         let mut transcriber = Transcriber::load(
-            &load(&crate::model::MODEL),
+            &load(crate::model::find(
+                &std::env::var("WHISPR_TEST_MODEL").unwrap_or("base".into()),
+            )),
             &load(&crate::model::SPEECH_MODEL),
         )
         .unwrap();
@@ -139,8 +141,9 @@ mod tests {
             assert_eq!(text, None);
         }
 
+        let start = std::time::Instant::now();
         let alone = transcriber.transcribe(&speech).unwrap().unwrap();
-        println!("Sprache: {alone}");
+        println!("Sprache nach {:?}: {alone}", start.elapsed());
         assert!(alone.contains("Pull Request"));
 
         // Pausen davor und danach fallen weg, ohne etwas vom Satz abzuschneiden.

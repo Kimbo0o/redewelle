@@ -1,0 +1,143 @@
+/* body ist das ganze Fenster (340x90) samt Platz für den Schatten, .pill die sichtbare Fläche. */
+body {
+  --surface: #2e2e32;
+  --text: #f6f5f4;
+  --accent: #8ec1ff;
+  --error: #ff8f87;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  margin: 0;
+  padding: 0 14px 4px;
+  overflow: hidden;
+  background: transparent;
+  color: var(--text);
+  font: 500 15px/20px system-ui, sans-serif;
+  cursor: default;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.pill {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  max-width: 100%;
+  padding: 8px 24px 8px 20px;
+  border-radius: 26px;
+  background: var(--surface);
+  /* Innen eine helle Haarlinie für dunkle, außen eine dunkle für helle Hintergründe. */
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.11),
+    0 0 0 1px rgba(0, 0, 0, 0.22),
+    0 1px 3px rgba(0, 0, 0, 0.24),
+    0 4px 12px rgba(0, 0, 0, 0.24);
+}
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font-variant-numeric: tabular-nums;
+}
+.wave {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 32px;
+}
+/* Jeder Balken belegt 5 px, egal ob als Strich (3 px) oder als Perle (4 px). */
+.wave i {
+  flex: none;
+  width: 3px;
+  height: var(--h);
+  margin: 0 1px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: height 180ms ease-out;
+}
+.wave i:nth-child(1) { --h: 4px; --t: 1.3s; --d: -0.00s; --o: 0.000s; }
+.wave i:nth-child(2) { --h: 6px; --t: 1.48s; --d: -0.37s; --o: 0.045s; }
+.wave i:nth-child(3) { --h: 12px; --t: 1.38s; --d: -0.74s; --o: 0.090s; }
+.wave i:nth-child(4) { --h: 8px; --t: 1.14s; --d: -1.11s; --o: 0.135s; }
+.wave i:nth-child(5) { --h: 14px; --t: 1.74s; --d: -1.48s; --o: 0.180s; }
+.wave i:nth-child(6) { --h: 22px; --t: 1.62s; --d: -0.15s; --o: 0.225s; }
+.wave i:nth-child(7) { --h: 12px; --t: 1.26s; --d: -0.52s; --o: 0.270s; }
+.wave i:nth-child(8) { --h: 20px; --t: 1.3s; --d: -0.89s; --o: 0.315s; }
+.wave i:nth-child(9) { --h: 30px; --t: 1.48s; --d: -1.26s; --o: 0.360s; }
+.wave i:nth-child(10) { --h: 22px; --t: 1.38s; --d: -1.63s; --o: 0.405s; }
+.wave i:nth-child(11) { --h: 32px; --t: 1.14s; --d: -0.30s; --o: 0.450s; }
+.wave i:nth-child(12) { --h: 24px; --t: 1.74s; --d: -0.67s; --o: 0.495s; }
+.wave i:nth-child(13) { --h: 28px; --t: 1.62s; --d: -1.04s; --o: 0.540s; }
+.wave i:nth-child(14) { --h: 14px; --t: 1.26s; --d: -1.41s; --o: 0.585s; }
+.wave i:nth-child(15) { --h: 22px; --t: 1.3s; --d: -0.08s; --o: 0.630s; }
+.wave i:nth-child(16) { --h: 26px; --t: 1.48s; --d: -0.45s; --o: 0.675s; }
+.wave i:nth-child(17) { --h: 12px; --t: 1.38s; --d: -0.82s; --o: 0.720s; }
+.wave i:nth-child(18) { --h: 16px; --t: 1.14s; --d: -1.19s; --o: 0.765s; }
+.wave i:nth-child(19) { --h: 8px; --t: 1.74s; --d: -1.56s; --o: 0.810s; }
+.wave i:nth-child(20) { --h: 10px; --t: 1.62s; --d: -0.23s; --o: 0.855s; }
+.wave i:nth-child(21) { --h: 4px; --t: 1.26s; --d: -0.60s; --o: 0.900s; }
+/* Zum Rand hin läuft die Welle aus. */
+.wave i:nth-child(-n + 2),
+.wave i:nth-last-child(-n + 2) { opacity: 0.4; }
+.wave i:nth-child(3),
+.wave i:nth-child(4),
+.wave i:nth-last-child(3),
+.wave i:nth-last-child(4) { opacity: 0.7; }
+.sign {
+  flex: none;
+  display: none;
+  width: 34px;
+  height: 34px;
+}
+
+/* Hört zu: helle, lebhafte Striche */
+body[data-kind="listening"] .wave i {
+  animation: voice var(--t) ease-in-out var(--d) infinite;
+}
+
+/* Verarbeitet: die Striche werden zu Perlen, die als ruhige Sinuslinie durchlaufen */
+body[data-kind="working"] .wave { color: var(--accent); }
+body[data-kind="working"] .wave i {
+  width: 4px;
+  height: 4px;
+  margin: 0 0.5px;
+  animation: bead 0.8s ease-in-out calc(var(--o) * 2 - 4s) infinite alternate;
+}
+
+/* Fehler: durchgestrichene Welle, kleinerer Text darf umbrechen, die Pille schüttelt einmal */
+body[data-kind="failed"] .wave { display: none; }
+body[data-kind="failed"] .sign { display: block; }
+body[data-kind="failed"] .pill {
+  gap: 12px;
+  padding-left: 9px;
+  animation: refuse 360ms ease-out;
+}
+body[data-kind="failed"] .text {
+  font-size: 13.5px;
+  line-height: 18px;
+}
+
+@keyframes voice {
+  0%, 100% { transform: scaleY(0.4); }
+  18% { transform: scaleY(0.95); }
+  36% { transform: scaleY(0.55); }
+  58% { transform: scaleY(1); }
+  80% { transform: scaleY(0.3); }
+}
+@keyframes bead {
+  from { transform: translateY(-7px); }
+  to { transform: translateY(7px); }
+}
+@keyframes refuse {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(4px); }
+  70% { transform: translateX(-2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill,
+  .wave i { animation: none !important; transition: none; }
+}

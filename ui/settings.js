@@ -41,11 +41,15 @@ async function load() {
   }
   microphone.value = chosen;
   byId("autostart").checked = view.autostart;
+  byId("model").replaceChildren(...view.models.map(([id, label]) => new Option(label, id)));
+  byId("model").value = view.model;
 }
 
 microphone.addEventListener("change", () =>
   run("set_microphone", { id: microphone.value || null }),
 );
+
+byId("model").addEventListener("change", ({ target }) => run("set_model", { id: target.value }));
 
 byId("autostart").addEventListener("change", async ({ target }) => {
   await run("set_autostart", { enabled: target.checked });

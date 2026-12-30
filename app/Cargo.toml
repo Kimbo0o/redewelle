@@ -17,13 +17,10 @@ rubato = "5"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
-tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
+tauri = { version = "2.13", features = ["tray-icon", "image-png", "macos-private-api"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2.5"
 ureq = "3"
-
-[target.'cfg(not(target_os = "macos"))'.dependencies]
-whisper-rs = "0.16"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 whisper-rs = { version = "0.16", features = ["metal"] }
@@ -32,10 +29,14 @@ whisper-rs = { version = "0.16", features = ["metal"] }
 cpal = { version = "0.18", features = ["pulseaudio"] }
 ashpd = { version = "0.14.3", features = ["global_shortcuts", "remote_desktop", "screencast", "clipboard"] }
 futures-util = "0.3"
-tauri = { version = "2.13", features = ["linux-ksni"] }
+tauri = { version = "2.13", features = ["macos-private-api", "linux-ksni"] }
+whisper-rs = { version = "0.16", features = ["vulkan"] }
 tokio = { version = "1.55", features = ["io-util", "macros", "net", "sync", "time"] }
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 cpal = { version = "0.18", features = ["pulseaudio"] }
 enigo = "0.6"
 tauri-plugin-global-shortcut = "2.4"
+
+[target.'cfg(not(any(target_os = "linux", target_os = "macos")))'.dependencies]
+whisper-rs = "0.16"

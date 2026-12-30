@@ -9,10 +9,10 @@ Man soll sehen, dass whispr läuft und wann es zuhört.
 
 ## Entscheidung
 
-- Ein Tray-Symbol zeigt den Zustand über die Farbe: grau bereit, rot hört zu, gelb verarbeitet.
+- Ein Tray-Symbol zeigt den Zustand über die Farbe: grau bereit, rot hört zu, blau verarbeitet. Die Zustände unterscheiden sich auch in der Form.
 - Ein kleines Overlay zeigt „Hört zu“ bzw. „Verarbeitet“. Es darf dem Zielprogramm nie den Fokus nehmen, sonst scheitert das Einfügen.
 - Unter Linux laufen die Fenster über XWayland. Nur dort kann das Overlay den Fokus ablehnen und seinen Platz unten in der Mitte wählen.
-- Das Symbol ist eine Schallwelle.
+- Das Symbol ist eine Schallwelle. Tray-Symbol und Overlay wurden aus je vier Entwürfen gewählt.
 - Unter Linux spricht das Tray-Symbol das StatusNotifierItem-Protokoll direkt (`linux-ksni`), ohne libappindicator.
 
 ## Folgen

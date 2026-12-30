@@ -16,7 +16,7 @@ env:
   FEDORA_PAKETE: >-
     rust cargo clippy rustfmt cargo-deny cmake gcc gcc-c++ clang-devel alsa-lib-devel
     webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel openssl-devel dbus-devel
-    nodejs-npm rpm-build git
+    vulkan-headers vulkan-loader-devel spirv-headers-devel glslc nodejs-npm rpm-build git
 
 jobs:
   pruefen:

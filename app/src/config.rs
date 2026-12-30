@@ -13,6 +13,8 @@ pub struct Config {
     pub hotkey: String,
     /// Kennung des Mikrofons, `None` steht für das Standardmikrofon.
     pub microphone: Option<String>,
+    /// Kennung aus `model::MODELS`.
+    pub model: String,
     /// Beim Anmelden starten.
     pub autostart: bool,
 }
@@ -22,6 +24,7 @@ impl Default for Config {
         Self {
             hotkey: DEFAULT_HOTKEY.into(),
             microphone: None,
+            model: crate::model::DEFAULT_MODEL.into(),
             autostart: true,
         }
     }
@@ -58,6 +61,7 @@ mod tests {
         let config = Config {
             hotkey: "Ctrl+F7".into(),
             microphone: Some("pulseaudio:mikro".into()),
+            model: "base".into(),
             autostart: false,
         };
         config.save(&path).unwrap();

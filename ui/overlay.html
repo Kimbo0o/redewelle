@@ -3,10 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <title>whispr</title>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="overlay.css" />
     <script src="overlay.js" defer></script>
   </head>
-  <body class="overlay">
-    <p id="status" role="status"><span class="dot"></span><span id="status-text"></span></p>
+  <body>
+    <div class="pill">
+      <span class="wave" aria-hidden="true"></span>
+      <svg class="sign" viewBox="0 0 34 34" fill="none" stroke-linecap="round" aria-hidden="true">
+        <circle cx="17" cy="17" r="17" fill="#57383b" />
+        <path d="M9 15.5v3M13 12v10M17 9v16M21 12v10M25 15.5v3" stroke="#ff8f87" stroke-width="2" />
+        <path d="M9.5 9.5l15 15" stroke="#57383b" stroke-width="6" />
+        <path d="M9.5 9.5l15 15" stroke="#ff8f87" stroke-width="2" />
+      </svg>
+      <span class="text" role="status"></span>
+    </div>
   </body>
 </html>

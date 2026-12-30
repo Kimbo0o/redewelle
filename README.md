@@ -2,8 +2,8 @@
 
 Taste halten, sprechen, loslassen: whispr wandelt Sprache lokal mit Whisper in Text um und fügt ihn an der Cursorposition des aktiven Programms ein.
 
-- Standardtaste ist F6. Unter Linux fügt Shift+F6 in Terminals ein. Taste und Mikrofon lassen sich über das Tray-Symbol ändern.
-- Beim ersten Start werden die Sprachmodelle geladen (149 MB), danach arbeitet whispr offline.
+- Standardtaste ist F6. Unter Linux fügt Shift+F6 in Terminals ein. Taste, Mikrofon und Sprachmodell lassen sich über das Tray-Symbol ändern.
+- Beim ersten Start werden die Sprachmodelle geladen (575 MB, kleinere sind wählbar), danach arbeitet whispr offline.
 - whispr startet beim Anmelden. Das lässt sich in den Einstellungen abschalten.
 - Aufnahmen bleiben im Arbeitsspeicher und werden nach der Umwandlung verworfen.
 
@@ -26,7 +26,8 @@ Fertige Pakete für Fedora, macOS und Windows entstehen bei jedem Push in GitHub
 
 ```sh
 sudo dnf install rust cargo cmake gcc-c++ clang-devel alsa-lib-devel webkit2gtk4.1-devel \
-  libappindicator-gtk3-devel librsvg2-devel openssl-devel dbus-devel nodejs-npm rpm-build
+  libappindicator-gtk3-devel librsvg2-devel openssl-devel dbus-devel \
+  vulkan-headers vulkan-loader-devel spirv-headers-devel glslc nodejs-npm rpm-build
 cargo test
 cd app && npx @tauri-apps/cli@2 build --bundles rpm
 ```

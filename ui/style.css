@@ -48,27 +48,11 @@ select {
   background: #8a8a8a;
 }
 [data-kind="listening"] .dot {
-  background: #ff4d4d;
+  background: #e01b24;
 }
 [data-kind="working"] .dot {
-  background: #ffc233;
+  background: #3584e4;
 }
 [data-kind="failed"] .dot {
   background: #ff8a00;
-}
-.overlay {
-  height: 100vh;
-  overflow: hidden;
-  background: #23303f;
-  color: #fff;
-  user-select: none;
-}
-.overlay #status {
-  height: 100%;
-  padding: 0 16px;
-}
-.overlay #status-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
