@@ -56,10 +56,11 @@ fn main() {
         unsafe { std::env::set_var("GDK_BACKEND", "x11") };
     }
 
-    let builder =
-        tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            ui::open_settings(app)
-        }));
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            ui::open_settings(app);
+        }))
+        .plugin(tauri_plugin_autostart::Builder::new().build());
     #[cfg(not(target_os = "linux"))]
     let builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
 

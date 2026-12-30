@@ -139,15 +139,19 @@ mod tests {
             assert_eq!(text, None);
         }
 
-        // Pausen davor und danach dürfen nichts hinzufügen und nichts abschneiden.
         let alone = transcriber.transcribe(&speech).unwrap().unwrap();
         println!("Sprache: {alone}");
-        assert!(alone.starts_with("Morgen treffen wir uns"));
-        let padded = [noise(3, 0.005), speech, noise(5, 0.005)].concat();
-        let start = std::time::Instant::now();
+        assert!(alone.contains("Pull Request"));
+
+        // Pausen davor und danach fallen weg, ohne etwas vom Satz abzuschneiden.
+        let padded = [noise(3, 0.005), speech.clone(), noise(5, 0.005)].concat();
+        let cut = transcriber.speech(&padded).unwrap().unwrap();
+        let seconds = |samples: &[f32]| samples.len() as f32 / WHISPER_RATE as f32;
+        println!("{:.2} s auf {:.2} s", seconds(&padded), seconds(&cut));
+        assert!((seconds(&cut) - seconds(&speech)).abs() < 0.6);
         let text = transcriber.transcribe(&padded).unwrap().unwrap();
-        println!("Mit Pausen nach {:?}: {text}", start.elapsed());
-        assert!(text.starts_with("Morgen treffen wir uns"));
+        println!("Mit Pausen: {text}");
+        assert!(text.contains("Pull Request"));
         assert!(text.split_whitespace().count() <= alone.split_whitespace().count() + 1);
     }
 }
