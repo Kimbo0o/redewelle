@@ -67,6 +67,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             ui::settings,
             ui::set_microphone,
+            ui::set_autostart,
             ui::change_hotkey
         ])
         .setup(|app| {
@@ -77,6 +78,10 @@ fn main() {
             let data_dir = app.path().app_local_data_dir()?;
             let config = Config::load(&config_path);
             let hotkey = config.hotkey.clone();
+            // Bei jedem Start, damit der Eintrag auf das gerade benutzte Programm zeigt.
+            if let Err(e) = ui::apply_autostart(app.handle(), config.autostart) {
+                log(&e);
+            }
             app.manage(State {
                 config: Mutex::new(config),
                 config_path,
@@ -173,13 +178,15 @@ fn handle(app: &AppHandle, transcriber: &mut Option<Transcriber>, job: Job) -> R
         Some(ready) => ready,
         None => {
             let mut shown = None;
-            let path = model::MODEL.ensure(&state.data_dir.join("models"), |done| {
+            let models = state.data_dir.join("models");
+            let speech = model::SPEECH_MODEL.ensure(&models, |_| ())?;
+            let path = model::MODEL.ensure(&models, |done| {
                 let percent = done * 100 / model::MODEL.size;
                 if shown.replace(percent) != Some(percent) {
                     ui::show(app, Status::Downloading(percent));
                 }
             })?;
-            let loaded = transcriber.insert(Transcriber::load(&path)?);
+            let loaded = transcriber.insert(Transcriber::load(&path, &speech)?);
             log("Modell geladen");
             loaded
         }
@@ -189,7 +196,7 @@ fn handle(app: &AppHandle, transcriber: &mut Option<Transcriber>, job: Job) -> R
     };
     let seconds = samples.len() as f32 / audio::WHISPER_RATE as f32;
     let start = Instant::now();
-    let text = transcriber.transcribe(samples)?;
+    let text = transcriber.transcribe(&samples)?;
     log(&format!(
         "{seconds:.1} s Aufnahme in {:?} umgewandelt, Text: {}",
         start.elapsed(),

@@ -17,6 +17,7 @@ use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{TrayIcon, TrayIconBuilder},
 };
+use tauri_plugin_autostart::ManagerExt;
 
 use crate::{
     State,
@@ -196,7 +197,7 @@ pub fn open_settings(app: &AppHandle) {
     thread::spawn(move || {
         let window = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::default())
             .title("whispr – Einstellungen")
-            .inner_size(440.0, 330.0)
+            .inner_size(440.0, 380.0)
             .resizable(false)
             .build();
         if let Err(e) = window {
@@ -211,6 +212,7 @@ pub struct SettingsView {
     system_hotkey_dialog: bool,
     microphone: Option<String>,
     microphones: Vec<Microphone>,
+    autostart: bool,
     status: StatusView,
 }
 
@@ -227,6 +229,7 @@ pub fn settings(app: AppHandle) -> Result<SettingsView, String> {
         system_hotkey_dialog: Current::SYSTEM_HOTKEY_DIALOG,
         microphone: state.config.lock().unwrap().microphone.clone(),
         microphones: audio::microphones()?,
+        autostart: state.config.lock().unwrap().autostart,
         status: StatusView {
             kind: status.kind(),
             text: status.text(),
@@ -242,6 +245,29 @@ pub fn set_microphone(app: AppHandle, id: Option<String>) -> Result<(), String> 
     config
         .save(&state.config_path)
         .map_err(|e| format!("Einstellungen nicht gespeichert: {e}"))
+}
+
+#[tauri::command(async)]
+pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<(), String> {
+    apply_autostart(&app, enabled)?;
+    let state = app.state::<State>();
+    let mut config = state.config.lock().unwrap();
+    config.autostart = enabled;
+    config
+        .save(&state.config_path)
+        .map_err(|e| format!("Einstellungen nicht gespeichert: {e}"))
+}
+
+pub fn apply_autostart(app: &AppHandle, enabled: bool) -> Result<(), String> {
+    let autostart = app.autolaunch();
+    let result = if enabled {
+        autostart.enable()
+    } else if autostart.is_enabled().unwrap_or(false) {
+        autostart.disable()
+    } else {
+        Ok(())
+    };
+    result.map_err(|e| format!("Autostart: {e}"))
 }
 
 #[tauri::command(async)]

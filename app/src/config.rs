@@ -13,6 +13,8 @@ pub struct Config {
     pub hotkey: String,
     /// Kennung des Mikrofons, `None` steht für das Standardmikrofon.
     pub microphone: Option<String>,
+    /// Beim Anmelden starten.
+    pub autostart: bool,
 }
 
 impl Default for Config {
@@ -20,6 +22,7 @@ impl Default for Config {
         Self {
             hotkey: DEFAULT_HOTKEY.into(),
             microphone: None,
+            autostart: true,
         }
     }
 }
@@ -55,6 +58,7 @@ mod tests {
         let config = Config {
             hotkey: "Ctrl+F7".into(),
             microphone: Some("pulseaudio:mikro".into()),
+            autostart: false,
         };
         config.save(&path).unwrap();
         assert_eq!(Config::load(&path), config);
@@ -67,5 +71,6 @@ mod tests {
     fn missing_fields_use_defaults() {
         let config: Config = serde_json::from_str(r#"{"microphone":"a"}"#).unwrap();
         assert_eq!(config.hotkey, DEFAULT_HOTKEY);
+        assert!(config.autostart);
     }
 }

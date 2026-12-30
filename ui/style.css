@@ -20,6 +20,12 @@ select {
   padding: 8px 10px;
   font: inherit;
 }
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: normal;
+}
 .hint {
   margin: 6px 0 0;
   font-size: 13px;

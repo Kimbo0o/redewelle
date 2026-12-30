@@ -40,11 +40,16 @@ async function load() {
     microphone.add(new Option("Gewähltes Mikrofon (nicht angeschlossen)", chosen));
   }
   microphone.value = chosen;
+  byId("autostart").checked = view.autostart;
 }
 
 microphone.addEventListener("change", () =>
   run("set_microphone", { id: microphone.value || null }),
 );
+
+byId("autostart").addEventListener("change", async ({ target }) => {
+  await run("set_autostart", { enabled: target.checked });
+});
 
 hotkey.addEventListener("click", () => {
   if (systemDialog) {

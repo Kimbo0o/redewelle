@@ -2,35 +2,65 @@
 
 use std::path::Path;
 
-use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
+use whisper_rs::{
+    FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperVadContext,
+    WhisperVadContextParams, WhisperVadParams,
+};
 
-use crate::audio::{WHISPER_RATE, loudest};
+use crate::audio::WHISPER_RATE;
 
 /// Lenkt die Schreibweise englischer Begriffe in deutschen Sätzen.
 const PROMPT: &str = "Ich habe den Branch gepusht und einen Pull Request erstellt. \
     Nach dem Code Review kommt der Commit in den Main Branch.";
 /// Kürzere Aufnahmen gelten als versehentlicher Tastendruck.
 const MIN_SAMPLES: usize = WHISPER_RATE as usize * 3 / 10;
-/// Darunter ist es Stille. Whisper erfindet dafür sonst Text.
-const SILENCE: f32 = 0.002;
+/// So viel bleibt vor und nach der Sprache stehen, damit keine Silbe fehlt.
+const MARGIN: usize = WHISPER_RATE as usize / 4;
 
 pub struct Transcriber {
     context: WhisperContext,
+    speech: WhisperVadContext,
 }
 
 impl Transcriber {
-    pub fn load(path: &Path) -> Result<Self, String> {
+    pub fn load(model: &Path, speech_model: &Path) -> Result<Self, String> {
         whisper_rs::install_logging_hooks();
-        WhisperContext::new_with_params(path, WhisperContextParameters::default())
-            .map(|context| Self { context })
-            .map_err(|e| format!("Modell lässt sich nicht laden: {e}"))
+        let error = |e| format!("Modell lässt sich nicht laden: {e}");
+        let context = WhisperContext::new_with_params(model, WhisperContextParameters::default())
+            .map_err(error)?;
+        let speech_model = speech_model.to_str().ok_or("Ungültiger Modellpfad")?;
+        let speech = WhisperVadContext::new(speech_model, WhisperVadContextParams::default())
+            .map_err(error)?;
+        Ok(Self { context, speech })
+    }
+
+    /// Schneidet Stille vorn und hinten ab. `None`, wenn niemand spricht: Whisper erfindet
+    /// für Stille und Rauschen sonst Text, gern aus dem Start-Prompt.
+    fn speech(&mut self, samples: &[f32]) -> Result<Option<Vec<f32>>, String> {
+        let segments = self
+            .speech
+            .segments_from_samples(WhisperVadParams::default(), samples)
+            .map_err(|e| format!("Spracherkennung fehlgeschlagen: {e}"))?;
+        // Zeitangaben in Hundertstelsekunden.
+        let index = |time: f32| (time / 100.0 * WHISPER_RATE as f32) as usize;
+        let range = segments.fold(None, |range: Option<(f32, f32)>, s| {
+            Some(range.map_or((s.start, s.end), |(start, _)| (start, s.end)))
+        });
+        Ok(range.map(|(start, end)| {
+            let start = index(start).saturating_sub(MARGIN);
+            let end = (index(end) + MARGIN).min(samples.len());
+            samples[start.min(end)..end].to_vec()
+        }))
     }
 
     /// Liefert `None`, wenn nichts gesprochen wurde.
-    pub fn transcribe(&self, mut samples: Vec<f32>) -> Result<Option<String>, String> {
-        if samples.len() < MIN_SAMPLES || loudest(&samples) < SILENCE {
+    pub fn transcribe(&mut self, samples: &[f32]) -> Result<Option<String>, String> {
+        if samples.len() < MIN_SAMPLES {
             return Ok(None);
         }
+        let Some(mut samples) = self.speech(samples)? else {
+            return Ok(None);
+        };
         // whisper.cpp verweigert Aufnahmen unter einer Sekunde.
         samples.resize(samples.len().max(WHISPER_RATE as usize * 11 / 10), 0.0);
 
@@ -72,23 +102,52 @@ mod tests {
         );
     }
 
-    /// Braucht Modell und Aufnahme (16 kHz, mono, 16 Bit):
-    /// `WHISPR_TEST_MODEL=… WHISPR_TEST_WAV=… cargo test -- --ignored --nocapture`
+    /// Gleichmäßiges Rauschen, wie es ein Mikrofon im stillen Raum liefert.
+    fn noise(seconds: usize, level: f32) -> Vec<f32> {
+        let mut state = 1u32;
+        std::iter::repeat_with(|| {
+            state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (state as f32 / u32::MAX as f32 * 2.0 - 1.0) * level
+        })
+        .take(seconds * WHISPER_RATE as usize)
+        .collect()
+    }
+
+    /// Braucht einen Ordner mit beiden Modellen und `test.wav` (16 kHz, mono, 16 Bit):
+    /// `WHISPR_TEST_DIR=… cargo test --release -- --ignored --nocapture hears_only_speech`
     #[test]
-    #[ignore = "braucht Modell und Aufnahme"]
-    fn transcribes_file() {
-        let env = |name| std::env::var(name).expect(name);
-        let wav = std::fs::read(env("WHISPR_TEST_WAV")).unwrap();
-        let samples = wav[44..]
+    #[ignore = "braucht Modelle und Aufnahme"]
+    fn hears_only_speech() {
+        let dir = std::path::PathBuf::from(std::env::var("WHISPR_TEST_DIR").unwrap());
+        let wav = std::fs::read(dir.join("test.wav")).unwrap();
+        let speech: Vec<f32> = wav[44..]
             .as_chunks::<2>()
             .0
             .iter()
             .map(|b| f32::from(i16::from_le_bytes(*b)) / 32768.0)
             .collect();
-        let transcriber = Transcriber::load(Path::new(&env("WHISPR_TEST_MODEL"))).unwrap();
+        let load = |model: &crate::model::Model| dir.join(model.file);
+        let mut transcriber = Transcriber::load(
+            &load(&crate::model::MODEL),
+            &load(&crate::model::SPEECH_MODEL),
+        )
+        .unwrap();
+
+        for level in [0.0, 0.005, 0.02, 0.08] {
+            let text = transcriber.transcribe(&noise(4, level)).unwrap();
+            println!("Rauschen {level}: {text:?}");
+            assert_eq!(text, None);
+        }
+
+        // Pausen davor und danach dürfen nichts hinzufügen und nichts abschneiden.
+        let alone = transcriber.transcribe(&speech).unwrap().unwrap();
+        println!("Sprache: {alone}");
+        assert!(alone.starts_with("Morgen treffen wir uns"));
+        let padded = [noise(3, 0.005), speech, noise(5, 0.005)].concat();
         let start = std::time::Instant::now();
-        let text = transcriber.transcribe(samples).unwrap().unwrap();
-        println!("{:?}: {text}", start.elapsed());
-        assert!(transcriber.transcribe(vec![0.0; 32_000]).unwrap().is_none());
+        let text = transcriber.transcribe(&padded).unwrap().unwrap();
+        println!("Mit Pausen nach {:?}: {text}", start.elapsed());
+        assert!(text.starts_with("Morgen treffen wir uns"));
+        assert!(text.split_whitespace().count() <= alone.split_whitespace().count() + 1);
     }
 }

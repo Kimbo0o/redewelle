@@ -59,7 +59,7 @@ impl Platform for Portal {
 
     fn start(setup: Setup) -> Self {
         let hotkey = Arc::new(Mutex::new(String::new()));
-        let (configure, requests) = mpsc::unbounded_channel();
+        let (configure, mut requests) = mpsc::unbounded_channel();
         let clipboard = arboard::Clipboard::new()
             .inspect_err(|e| log(&format!("Zwischenablage nicht wiederherstellbar: {e}")))
             .ok();
@@ -80,9 +80,19 @@ impl Platform for Portal {
             {
                 log(&format!("Einfügen noch nicht erlaubt: {e}"));
             }
-            let events = setup.events.clone();
-            if let Err(e) = listen(setup, hotkey, requests).await {
-                let _ = events.send(Event::Failed(format!("Taste nicht verfügbar: {e}")));
+            // Direkt nach dem Anmelden ist das Portal womöglich noch nicht bereit.
+            for attempt in 1.. {
+                let Err(e) = listen(&setup, &hotkey, &mut requests).await else {
+                    return;
+                };
+                log(&format!("Tastenerfassung, Versuch {attempt}: {e}"));
+                let refused = matches!(e, ashpd::Error::Response(_));
+                if refused || attempt == 5 {
+                    let message = format!("Taste nicht verfügbar: {e}");
+                    let _ = setup.events.send(Event::Failed(message));
+                    return;
+                }
+                sleep(Duration::from_secs(3)).await;
             }
         });
         portal
@@ -148,9 +158,9 @@ fn write_desktop_file(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::
 }
 
 async fn listen(
-    setup: Setup,
-    hotkey: Arc<Mutex<String>>,
-    mut configure: mpsc::UnboundedReceiver<()>,
+    setup: &Setup,
+    hotkey: &Mutex<String>,
+    configure: &mut mpsc::UnboundedReceiver<()>,
 ) -> ashpd::Result<()> {
     let portal = GlobalShortcuts::new().await?;
     let mut pressed = portal.receive_activated().await?;

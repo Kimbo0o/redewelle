@@ -23,6 +23,14 @@ pub const MODEL: Model = Model {
     sha256: "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
 };
 
+/// Silero VAD, erkennt, ob überhaupt gesprochen wird.
+pub const SPEECH_MODEL: Model = Model {
+    file: "ggml-silero-v6.2.0.bin",
+    url: "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin",
+    size: 885_098,
+    sha256: "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987",
+};
+
 impl Model {
     /// Liefert den Pfad zum Modell und lädt es herunter, falls es fehlt.
     pub fn ensure(&self, dir: &Path, progress: impl FnMut(u64)) -> Result<PathBuf, String> {

@@ -3,7 +3,8 @@
 Taste halten, sprechen, loslassen: whispr wandelt Sprache lokal mit Whisper in Text um und fügt ihn an der Cursorposition des aktiven Programms ein.
 
 - Standardtaste ist F6. Unter Linux fügt Shift+F6 in Terminals ein. Taste und Mikrofon lassen sich über das Tray-Symbol ändern.
-- Beim ersten Start wird das Sprachmodell geladen (148 MB), danach arbeitet whispr offline.
+- Beim ersten Start werden die Sprachmodelle geladen (149 MB), danach arbeitet whispr offline.
+- whispr startet beim Anmelden. Das lässt sich in den Einstellungen abschalten.
 - Aufnahmen bleiben im Arbeitsspeicher und werden nach der Umwandlung verworfen.
 
 Stand: in Entwicklung. Unter Fedora mit GNOME erprobt, für macOS und Windows bisher ungetestet.

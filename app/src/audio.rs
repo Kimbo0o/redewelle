@@ -153,8 +153,9 @@ fn resample(samples: Vec<f32>, rate: u32) -> Result<Vec<f32>, String> {
     Ok(output.take_data())
 }
 
-/// Lauteste Zehntelsekunde als Effektivwert, zum Erkennen von Stille.
-pub fn loudest(samples: &[f32]) -> f32 {
+/// Lauteste Zehntelsekunde als Effektivwert.
+#[cfg(test)]
+fn loudest(samples: &[f32]) -> f32 {
     samples
         .chunks(WHISPER_RATE as usize / 10)
         .map(|c| (c.iter().map(|s| s * s).sum::<f32>() / c.len() as f32).sqrt())
