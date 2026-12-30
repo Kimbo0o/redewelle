@@ -16,7 +16,9 @@ Gesprochen wird Deutsch mit englischen Programmierbegriffen. Die Umwandlung läu
 - Sprache fest auf Deutsch. Ein Start-Prompt mit typischen Begriffen („Pull Request“, „Commit“, „Branch“) lenkt die Schreibweise.
 - Die Modelle sind im Code als Datensätze (Name, Adresse, Größe, Prüfsumme) beschrieben und damit austauschbar.
 - Vor Whisper prüft Silero VAD (0,9 MB, MIT-Lizenz, über whisper.cpp), ob gesprochen wird, und schneidet Stille vorn und hinten ab. Es wird wie das Whisper-Modell beim ersten Start geladen und geprüft.
-- Audio bleibt im Arbeitsspeicher und wird nach der Umwandlung verworfen.
+- Der Text entsteht erst nach dem Loslassen der Taste, es gibt keine Live-Ausgabe.
+- Audio bleibt im Arbeitsspeicher und wird nach der Umwandlung verworfen. Der erkannte Text kommt nicht ins Protokoll.
+- Aufgenommen werden höchstens 5 Minuten, falls das Loslassen der Taste nie gemeldet wird.
 
 ## Folgen
 

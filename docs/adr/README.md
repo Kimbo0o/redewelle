@@ -7,4 +7,5 @@
 | [0003](0003-tastenerfassung.md) | Tastenerfassung je Plattform |
 | [0004](0004-einfuegen.md) | Einfügen je Plattform |
 | [0005](0005-sichtbarkeit.md) | Tray-Symbol und Overlay |
-| [0006](0006-mit-lizenz.md) | MIT-Lizenz |
+| [0006](0006-mit-lizenz.md) | MIT-Lizenz, keine Signierung |
+| [0007](0007-autostart.md) | Start beim Anmelden |

@@ -12,7 +12,6 @@ whispr hört zu, solange eine Taste gehalten wird. Es braucht also Drücken und 
 - Standardtaste ist F6. F9 kollidiert mit dem Debugger in VS Code und JetBrains-IDEs.
 - Linux: Portal `org.freedesktop.portal.GlobalShortcuts` mit den Signalen `Activated` und `Deactivated`. Das Programm meldet sich vorher über `org.freedesktop.host.portal.Registry` mit seiner App-ID an.
 - macOS und Windows: `tauri-plugin-global-shortcut`.
-
 - Linux: Shift+F6 ist eine zweite Taste für Terminals (siehe [0004](0004-einfuegen.md)).
 
 ## Ergebnisse des Prototyps
@@ -24,8 +23,16 @@ whispr hört zu, solange eine Taste gehalten wird. Es braucht also Drücken und 
 ## Folgen
 
 - Unter GNOME legt ein Systemdialog die Tasten fest. Das Einstellungsfenster öffnet dort diesen Dialog, statt die Taste selbst abzufragen.
+- macOS belegt die F-Tasten mit Medienfunktionen, dort braucht F6 meist zusätzlich fn.
 - Wird Shift+F6 nach dem Start nur kurz angetippt, bevor je eine Taste länger gehalten wurde, kann die Aufnahme bis zum nächsten Tastendruck weiterlaufen.
+
+## Offen
+
+- macOS: rechte Option-Taste statt F6. Das geht nur, wenn sie nicht für Umlaute gebraucht wird, und erfordert eine andere Tastenerfassung, weil das Plugin einzelne Umschalttasten nicht unterstützt.
 
 ## Verworfen
 
+- Rechte Alt-Taste unter Linux und Windows: Sie ist AltGr. Im verwendeten Layout „German (US)“ entstehen damit ä, ö, ü und ß.
+- Rechte Strg-Taste: auf der verwendeten Tastatur nicht vorhanden.
+- Strg+Umschalt+Leertaste: für den Nutzer schlecht zu drücken.
 - evdev direkt lesen: Der Benutzer bräuchte Leserechte auf alle Eingabegeräte, womit jedes seiner Programme alle Tastendrücke mitlesen könnte.
