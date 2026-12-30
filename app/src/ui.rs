@@ -202,7 +202,7 @@ pub fn open_settings(app: &AppHandle) {
     thread::spawn(move || {
         let window = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::default())
             .title("whispr – Einstellungen")
-            .inner_size(440.0, 460.0)
+            .inner_size(520.0, 460.0)
             .resizable(false)
             .build();
         if let Err(e) = window {

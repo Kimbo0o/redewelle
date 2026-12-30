@@ -22,7 +22,7 @@ pub struct Model {
 pub const MODELS: [Model; 3] = [
     Model {
         id: "large-v3-turbo",
-        label: "Genau (574 MB, braucht eine Grafikkarte)",
+        label: "Genau: large-v3-turbo (574 MB, braucht eine Grafikkarte)",
         file: "ggml-large-v3-turbo-q5_0.bin",
         url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
         size: 574_041_195,
@@ -30,7 +30,7 @@ pub const MODELS: [Model; 3] = [
     },
     Model {
         id: "small",
-        label: "Ausgewogen (488 MB)",
+        label: "Ausgewogen: small (488 MB)",
         file: "ggml-small.bin",
         url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin",
         size: 487_601_967,
@@ -38,7 +38,7 @@ pub const MODELS: [Model; 3] = [
     },
     Model {
         id: "base",
-        label: "Klein (148 MB, ungenauer)",
+        label: "Klein: base (148 MB, ungenauer)",
         file: "ggml-base.bin",
         url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin",
         size: 147_951_465,
