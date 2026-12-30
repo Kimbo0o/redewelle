@@ -20,6 +20,17 @@ gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com
 
 Beim ersten Start fragt GNOME nach der Taste und nach der Erlaubnis zur Fernsteuerung. Letztere braucht whispr, um Text einzufügen.
 
+## macOS
+
+Bekannte Einschränkung: Das Paket ist nicht signiert. macOS meldet deshalb beim ersten Öffnen, whispr sei beschädigt. Abhilfe, auch nach jedem neu heruntergeladenen Paket:
+
+1. whispr aus dem Image in den Ordner „Programme“ ziehen, nicht direkt aus dem Image starten.
+2. Die Sperre im Terminal aufheben:
+
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/whispr.app
+   ```
+
 ## Bauen
 
 Fertige Pakete für Fedora, macOS und Windows entstehen bei jedem Push in GitHub Actions. Das macOS-Paket ist für Apple Silicon ab macOS 11. Lokal unter Fedora, zum Beispiel in einer Toolbox:

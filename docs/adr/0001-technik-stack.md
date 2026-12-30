@@ -19,6 +19,7 @@ whispr läuft dauerhaft im Hintergrund, unter Linux, Windows und macOS. Es brauc
 - Ein einzelnes Programm ohne Laufzeitumgebung; WebKitGTK bzw. WebView2 kommt vom System.
 - Zum Bauen sind CMake, ein C++-Compiler und libclang nötig.
 - `GGML_NATIVE` ist abgeschaltet, damit ein auf GitHub gebautes Paket nicht vom Prozessor des Build-Rechners abhängt. Auf x86 wird dadurch AVX2 vorausgesetzt.
+- Die Pakete werden nicht signiert, whispr ist nur für den Eigengebrauch. macOS meldet ein heruntergeladenes Paket deshalb als beschädigt, bis man die Sperre von Hand aufhebt (siehe [README](../../README.md#macos)). Das ist bewusst so hingenommen.
 
 ## Verworfen
 
