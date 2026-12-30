@@ -1,5 +1,5 @@
-# Erzeugt THIRD-PARTY-LICENSES.txt (siehe README, Abschnitt „Bauen“).
-# Bei Wahlfreiheit gilt die erste passende Lizenz, daher steht Apache-2.0 vorn: ein Text für viele.
+# Generates THIRD-PARTY-LICENSES.txt (see "Building" in the README).
+# Where there is a choice, the first match applies. Apache-2.0 comes first: one text covers many.
 accepted = [
   "Apache-2.0",
   "MIT",

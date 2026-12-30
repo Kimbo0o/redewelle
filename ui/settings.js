@@ -1,3 +1,37 @@
+const TEXTS = {
+  en: {
+    hotkey: "Push-to-talk key",
+    microphone: "Microphone",
+    model: "Speech recognition",
+    autostart: "Start at login",
+    notSet: "Not set yet",
+    systemDialog: "The key is set in a system dialog.",
+    howToSet: "Click, then press the desired key. Esc cancels.",
+    pressKey: "Press a key …",
+    defaultMicrophone: "System default microphone",
+    missingMicrophone: "Chosen microphone (not connected)",
+  },
+  de: {
+    hotkey: "Taste zum Sprechen",
+    microphone: "Mikrofon",
+    model: "Spracherkennung",
+    autostart: "Beim Anmelden starten",
+    notSet: "Noch nicht festgelegt",
+    systemDialog: "Die Taste wird in einem Dialog des Systems festgelegt.",
+    howToSet: "Anklicken, dann die gewünschte Taste drücken. Esc bricht ab.",
+    pressKey: "Taste drücken …",
+    defaultMicrophone: "Standardmikrofon des Systems",
+    missingMicrophone: "Gewähltes Mikrofon (nicht angeschlossen)",
+  },
+};
+
+// The app sets LANGUAGE before this script runs (ui.rs).
+const texts = TEXTS[window.LANGUAGE];
+document.documentElement.lang = window.LANGUAGE;
+for (const element of document.querySelectorAll("[data-text]")) {
+  element.textContent = texts[element.dataset.text];
+}
+
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const byId = (id) => document.getElementById(id);
@@ -27,17 +61,17 @@ async function load() {
   if (!view) return;
   systemDialog = view.system_hotkey_dialog;
   showStatus(view.status);
-  current = view.hotkey || "Noch nicht festgelegt";
+  current = view.hotkey || texts.notSet;
   if (!capturing) hotkey.textContent = current;
   byId("hotkey-hint").textContent = systemDialog
-    ? "Die Taste wird in einem Dialog des Systems festgelegt."
-    : "Anklicken, dann die gewünschte Taste drücken. Esc bricht ab.";
+    ? texts.systemDialog
+    : texts.howToSet;
 
-  microphone.replaceChildren(new Option("Standardmikrofon des Systems", ""));
+  microphone.replaceChildren(new Option(texts.defaultMicrophone, ""));
   for (const { id, name } of view.microphones) microphone.add(new Option(name, id));
   const chosen = view.microphone ?? "";
   if (chosen && !view.microphones.some((m) => m.id === chosen)) {
-    microphone.add(new Option("Gewähltes Mikrofon (nicht angeschlossen)", chosen));
+    microphone.add(new Option(texts.missingMicrophone, chosen));
   }
   microphone.value = chosen;
   byId("autostart").checked = view.autostart;
@@ -61,7 +95,7 @@ hotkey.addEventListener("click", () => {
     return;
   }
   capturing = true;
-  hotkey.textContent = "Taste drücken …";
+  hotkey.textContent = texts.pressKey;
 });
 
 window.addEventListener("keydown", async (event) => {
@@ -88,6 +122,6 @@ window.addEventListener("keydown", async (event) => {
 });
 
 listen("status", ({ payload }) => showStatus(payload));
-// Nach dem Systemdialog kann sich die Taste geändert haben.
+// The key may have changed after the system dialog.
 window.addEventListener("focus", load);
 load();

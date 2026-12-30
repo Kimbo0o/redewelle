@@ -1,4 +1,4 @@
-//! Tray-Symbol, Overlay und Einstellungsfenster.
+//! Tray icon, overlay and settings window.
 
 use std::{
     sync::{
@@ -23,16 +23,17 @@ use tauri_plugin_autostart::ManagerExt;
 use crate::{
     Job, State,
     audio::{self, Microphone},
+    i18n::{language, tr},
     log,
-    model::{MODELS, Model},
+    model::MODELS,
     platform::{Current, Platform},
 };
 
-const READY: Image<'_> = include_image!("icons/tray-bereit.png");
-const LISTENING: Image<'_> = include_image!("icons/tray-hoert-zu.png");
-const WORKING: Image<'_> = include_image!("icons/tray-verarbeitet.png");
+const READY: Image<'_> = include_image!("icons/tray-ready.png");
+const LISTENING: Image<'_> = include_image!("icons/tray-listening.png");
+const WORKING: Image<'_> = include_image!("icons/tray-working.png");
 
-/// Samt durchsichtigem Rand für den Schatten.
+/// Including the transparent margin for the shadow.
 const OVERLAY_WIDTH: f64 = 340.0;
 const OVERLAY_HEIGHT: f64 = 90.0;
 const ERROR_TIME: Duration = Duration::from_secs(5);
@@ -49,10 +50,13 @@ pub enum Status {
 impl Status {
     fn text(&self) -> String {
         match self {
-            Self::Ready => "Bereit".into(),
-            Self::Downloading(percent) => format!("Lädt Sprachmodell: {percent} %"),
-            Self::Listening => "Hört zu".into(),
-            Self::Working => "Verarbeitet".into(),
+            Self::Ready => tr!("Ready", "Bereit"),
+            Self::Downloading(percent) => tr!(
+                "Downloading speech model: {percent}%",
+                "Lädt Sprachmodell: {percent} %",
+            ),
+            Self::Listening => tr!("Listening", "Hört zu"),
+            Self::Working => tr!("Processing", "Verarbeitet"),
             Self::Failed(e) => e.clone(),
         }
     }
@@ -79,9 +83,9 @@ struct Ui {
     tray: TrayIcon,
     line: MenuItem<Wry>,
     status: Mutex<Status>,
-    /// Fehler eines Diktats, der während der nächsten Aufnahme auftrat.
+    /// Error of a dictation that occurred during the next recording.
     missed: Mutex<Option<String>>,
-    /// Zählt Statuswechsel, damit eine alte Fehlermeldung keine neue Anzeige löscht.
+    /// Counts status changes, so that an old error does not clear a newer status.
     changes: AtomicU64,
 }
 
@@ -101,14 +105,21 @@ impl From<&Status> for StatusView {
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let line = MenuItem::with_id(app, "status", "Redewelle: Bereit", false, None::<&str>)?;
-    let settings = MenuItem::with_id(app, "settings", "Einstellungen …", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Beenden", true, None::<&str>)?;
+    let ready = title(&Status::Ready.text());
+    let line = MenuItem::with_id(app, "status", &ready, false, None::<&str>)?;
+    let settings = MenuItem::with_id(
+        app,
+        "settings",
+        tr!("Settings …", "Einstellungen …"),
+        true,
+        None::<&str>,
+    )?;
+    let quit = MenuItem::with_id(app, "quit", tr!("Quit", "Beenden"), true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&line, &separator, &settings, &quit])?;
     let tray = TrayIconBuilder::with_id("redewelle")
         .icon_templated(READY)
-        .tooltip("Redewelle: Bereit")
+        .tooltip(&ready)
         .menu(&menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "settings" => open_settings(app),
@@ -119,6 +130,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
 
     let overlay = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
         .title("Redewelle")
+        .initialization_script(language_script())
         .inner_size(OVERLAY_WIDTH, OVERLAY_HEIGHT)
         .decorations(false)
         .transparent(true)
@@ -129,8 +141,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .focused(false)
         .visible(false)
         .build()?;
-    // Ohne Rahmen kann der Benutzer die Größe ohnehin nicht ändern. Mit `resizable(false)`
-    // vergrößert GTK das Fenster auf mindestens 200 Pixel Höhe.
+    // Without a frame the user cannot resize it anyway. With `resizable(false)`, GTK enlarges
+    // the window to a height of at least 200 pixels.
     place(&overlay)?;
 
     app.manage(Ui {
@@ -143,7 +155,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Unten in der Mitte des Hauptmonitors. Das wirkt unter Linux nur über XWayland (ADR 0005).
+/// Bottom center of the primary monitor. On Linux this only works under XWayland (ADR 0005).
 fn place(overlay: &WebviewWindow) -> tauri::Result<()> {
     if let Some(monitor) = overlay.primary_monitor()? {
         let (x, y) = overlay_position(*monitor.position(), *monitor.size(), monitor.scale_factor());
@@ -167,14 +179,14 @@ pub fn show(app: &AppHandle, status: Status) {
     change(app, |_| Some(status));
 }
 
-/// Fortschritt beim Laden des Modells. „Hört zu“ bleibt stehen, solange das Mikrofon aufnimmt.
+/// Progress of the model download. "Listening" stays visible while the microphone is recording.
 pub fn show_download(app: &AppHandle, percent: u64) {
     change(app, |current| {
         (*current != Status::Listening).then_some(Status::Downloading(percent))
     });
 }
 
-/// Nach getaner Arbeit; eine inzwischen begonnene neue Aufnahme hat Vorrang.
+/// After the work is done; a new recording started in the meantime takes precedence.
 pub fn finish(app: &AppHandle, result: Result<(), String>) {
     let ui = app.state::<Ui>();
     change(app, |current| {
@@ -182,7 +194,7 @@ pub fn finish(app: &AppHandle, result: Result<(), String>) {
     });
 }
 
-/// Ein Fehler während einer Aufnahme wird gemerkt und erst nach ihr gezeigt.
+/// An error during a recording is kept and only shown after it.
 fn after_work(
     current: &Status,
     result: Result<(), String>,
@@ -198,23 +210,23 @@ fn after_work(
 
 fn change(app: &AppHandle, next: impl FnOnce(&Status) -> Option<Status>) {
     let ui = app.state::<Ui>();
-    // Bis zum Ende gesperrt, damit sich zwei Wechsel auf dem Bildschirm nicht überholen.
+    // Locked until the end, so that two changes cannot overtake each other on screen.
     let mut current = ui.status.lock().unwrap();
     let Some(status) = next(&current) else {
         return;
     };
     let number = ui.changes.fetch_add(1, Ordering::SeqCst) + 1;
     if let Status::Failed(e) = &status {
-        log(&format!("Fehler: {e}"));
+        log(&format!("Error: {e}"));
         clear_later(app.clone(), number);
     }
     if let Err(e) = render(app, &ui, &current, &status) {
-        log(&format!("Anzeige: {e}"));
+        log(&format!("Display: {e}"));
     }
     *current = status;
 }
 
-/// Blendet einen Fehler wieder aus, wenn seitdem nichts anderes angezeigt wurde.
+/// Hides an error again if nothing else has been shown since.
 fn clear_later(app: AppHandle, number: u64) {
     thread::spawn(move || {
         thread::sleep(ERROR_TIME);
@@ -225,12 +237,16 @@ fn clear_later(app: AppHandle, number: u64) {
     });
 }
 
+fn title(text: &str) -> String {
+    format!("Redewelle: {text}")
+}
+
 fn render(app: &AppHandle, ui: &Ui, previous: &Status, status: &Status) -> tauri::Result<()> {
     let view = StatusView::from(status);
-    let title = format!("Redewelle: {}", view.text);
+    let title = title(&view.text);
     if previous.kind() != status.kind() {
         let icon = Some(status.icon());
-        // Ohne Farbe passt macOS das Symbol selbst an eine helle oder dunkle Menüleiste an.
+        // Without color, macOS adapts the icon to a light or dark menu bar by itself.
         match status {
             Status::Ready | Status::Failed(_) => ui.tray.set_icon_templated(icon)?,
             _ => ui.tray.set_icon(icon)?,
@@ -240,11 +256,11 @@ fn render(app: &AppHandle, ui: &Ui, previous: &Status, status: &Status) -> tauri
     ui.line.set_text(&title)?;
     app.emit("status", view)?;
     if let Some(overlay) = app.get_webview_window("overlay") {
-        // Der Download steht im Tray und im Einstellungsfenster, er soll nicht stören.
+        // The download is shown in the tray and the settings window, it should not get in the way.
         match status {
             Status::Ready | Status::Downloading(_) => overlay.hide()?,
             _ => {
-                // Jedes Mal neu, denn Monitore kommen und gehen.
+                // Every time, because monitors come and go.
                 if matches!(previous, Status::Ready | Status::Downloading(_)) {
                     place(&overlay)?;
                 }
@@ -255,6 +271,15 @@ fn render(app: &AppHandle, ui: &Ui, previous: &Status, status: &Status) -> tauri
     Ok(())
 }
 
+/// Tells the page which language to use, before its own scripts run.
+fn language_script() -> String {
+    format!("window.LANGUAGE = \"{}\";", language().code())
+}
+
+pub fn still_starting() -> String {
+    tr!("Redewelle is still starting", "Redewelle startet noch")
+}
+
 pub fn open_settings(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("settings") {
         let _ = window.show();
@@ -262,15 +287,16 @@ pub fn open_settings(app: &AppHandle) {
         return;
     }
     let app = app.clone();
-    // Windows blockiert, wenn das Fenster direkt im Menü-Ereignis entsteht.
+    // Windows blocks if the window is created directly in the menu event.
     thread::spawn(move || {
         let window = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::default())
-            .title("Redewelle – Einstellungen")
+            .title(tr!("Redewelle – Settings", "Redewelle – Einstellungen"))
+            .initialization_script(language_script())
             .inner_size(520.0, 460.0)
             .resizable(false)
             .build();
         if let Err(e) = window {
-            log(&format!("Einstellungsfenster: {e}"));
+            log(&format!("Settings window: {e}"));
         }
     });
 }
@@ -311,7 +337,10 @@ pub fn settings(app: AppHandle) -> Result<SettingsView, String> {
         model: config.model,
         models: MODELS
             .iter()
-            .map(|Model { id, label, .. }| ModelView { id, label })
+            .map(|model| ModelView {
+                id: model.id,
+                label: model.label(),
+            })
             .collect(),
         status,
     })
@@ -327,7 +356,7 @@ pub fn set_microphone(app: AppHandle, id: Option<String>) -> Result<(), String> 
 pub fn set_model(app: AppHandle, id: String) -> Result<(), String> {
     let state = app.state::<State>();
     state.update_config(|config| config.model = id)?;
-    // Gleich laden, damit der Download nicht erst beim nächsten Diktat beginnt.
+    // Load right away, so that the download does not wait for the next dictation.
     state.jobs.send(Job::Prepare).map_err(|e| e.to_string())
 }
 
@@ -356,7 +385,7 @@ pub fn change_hotkey(app: AppHandle, hotkey: String) -> Result<(), String> {
     state
         .platform
         .get()
-        .ok_or("Redewelle startet noch")?
+        .ok_or_else(still_starting)?
         .change_hotkey(&hotkey)?;
     if Current::SYSTEM_HOTKEY_DIALOG {
         return Ok(());
@@ -371,12 +400,12 @@ mod tests {
     #[test]
     fn recording_is_never_hidden() {
         let mut missed = None;
-        let failed = Err("kaputt".to_owned());
+        let failed = Err("broken".to_owned());
         assert_eq!(after_work(&Status::Listening, failed, &mut missed), None);
         assert_eq!(after_work(&Status::Listening, Ok(()), &mut missed), None);
-        // Nach der Aufnahme erscheint der Fehler genau einmal.
+        // After the recording the error appears exactly once.
         let shown = after_work(&Status::Working, Ok(()), &mut missed);
-        assert_eq!(shown, Some(Status::Failed("kaputt".into())));
+        assert_eq!(shown, Some(Status::Failed("broken".into())));
         let shown = after_work(&Status::Working, Ok(()), &mut missed);
         assert_eq!(shown, Some(Status::Ready));
     }

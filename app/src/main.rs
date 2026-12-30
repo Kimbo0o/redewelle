@@ -3,6 +3,7 @@
 mod audio;
 mod clipboard;
 mod config;
+mod i18n;
 mod model;
 mod platform;
 mod transcribe;
@@ -18,6 +19,7 @@ use std::{
 use tauri::{AppHandle, Manager, RunEvent};
 
 use config::Config;
+use i18n::tr;
 use platform::{Current, Platform, Setup, Target};
 use transcribe::Transcriber;
 use ui::Status;
@@ -29,7 +31,7 @@ pub enum Event {
 }
 
 pub enum Job {
-    /// Gewähltes Modell bereitstellen, bevor gesprochen wird.
+    /// Get the chosen model ready before anyone speaks.
     Prepare,
     Transcribe(Vec<f32>, Target),
 }
@@ -43,7 +45,7 @@ pub struct State {
 }
 
 impl State {
-    /// Kopie der Einstellungen, damit niemand die Sperre länger als nötig hält.
+    /// Copy of the settings, so that nobody holds the lock longer than necessary.
     fn config(&self) -> Config {
         self.config.lock().unwrap().clone()
     }
@@ -51,13 +53,16 @@ impl State {
     fn update_config(&self, change: impl FnOnce(&mut Config)) -> Result<(), String> {
         let mut config = self.config.lock().unwrap();
         change(&mut config);
-        config
-            .save(&self.config_path)
-            .map_err(|e| format!("Einstellungen nicht gespeichert: {e}"))
+        config.save(&self.config_path).map_err(|e| {
+            tr!(
+                "Settings not saved: {e}",
+                "Einstellungen nicht gespeichert: {e}"
+            )
+        })
     }
 }
 
-/// Meldungen mit Zeitstempel. Erkannter Text gehört hier nicht hinein.
+/// Messages with a timestamp. Recognized text must never end up here.
 pub fn log(message: &str) {
     static START: OnceLock<Instant> = OnceLock::new();
     let elapsed = START.get_or_init(Instant::now).elapsed();
@@ -65,10 +70,10 @@ pub fn log(message: &str) {
 }
 
 fn main() {
-    // Nur über XWayland darf das Overlay den Fokus ablehnen und seinen Platz wählen (ADR 0005).
+    // Only under XWayland may the overlay refuse focus and choose its position (ADR 0005).
     #[cfg(target_os = "linux")]
     if std::env::var_os("DISPLAY").is_some() && std::env::var_os("GDK_BACKEND").is_none() {
-        // SAFETY: Es läuft noch kein weiterer Thread.
+        // SAFETY: No other thread is running yet.
         unsafe { std::env::set_var("GDK_BACKEND", "x11") };
     }
 
@@ -96,7 +101,7 @@ fn main() {
             let data_dir = app.path().app_local_data_dir()?;
             let config = Config::load(&config_path);
             let hotkey = config.hotkey.clone();
-            // Bei jedem Start, damit der Eintrag auf das gerade benutzte Programm zeigt.
+            // On every start, so that the entry points to the program currently in use.
             if let Err(e) = ui::apply_autostart(app.handle(), config.autostart) {
                 log(&e);
             }
@@ -127,9 +132,9 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("Redewelle lässt sich nicht starten")
+        .expect("Redewelle cannot start")
         .run(|_, event| {
-            // Ohne Fenster weiterlaufen; nur „Beenden“ im Tray setzt einen Code.
+            // Keep running without windows; only "Quit" in the tray sets a code.
             if let RunEvent::ExitRequested {
                 api, code: None, ..
             } = event
@@ -139,19 +144,19 @@ fn main() {
         });
 }
 
-/// Nimmt auf, solange die Taste gehalten wird.
+/// Records while the key is held.
 fn record(app: &AppHandle, events: &mpsc::Receiver<Event>, jobs: &mpsc::Sender<Job>) {
     let mut recording = None;
     for event in events {
         match event {
-            // Tastenwiederholung darf die laufende Aufnahme nicht neu starten.
+            // Key repeat must not restart the running recording.
             Event::Pressed(_) if recording.is_some() => {}
             Event::Pressed(target) => {
                 let microphone = app.state::<State>().config().microphone;
                 let start = Instant::now();
                 match audio::Recording::start(microphone.as_deref()) {
                     Ok(started) => {
-                        log(&format!("Aufnahme läuft nach {:?}", start.elapsed()));
+                        log(&format!("Recording started after {:?}", start.elapsed()));
                         recording = Some((started, target));
                         ui::show(app, Status::Listening);
                     }
@@ -175,7 +180,7 @@ fn record(app: &AppHandle, events: &mpsc::Receiver<Event>, jobs: &mpsc::Sender<J
     }
 }
 
-/// Wandelt Aufnahmen der Reihe nach um und fügt den Text ein.
+/// Transcribes recordings one after the other and inserts the text.
 fn work(app: &AppHandle, jobs: &mpsc::Receiver<Job>) {
     let mut loaded = None;
     for job in jobs {
@@ -184,7 +189,7 @@ fn work(app: &AppHandle, jobs: &mpsc::Receiver<Job>) {
     }
 }
 
-/// Stellt das Modell bereit, wandelt die Aufnahme um und fügt den Text ein.
+/// Gets the model ready, transcribes the recording and inserts the text.
 fn process(
     app: &AppHandle,
     loaded: &mut Option<(&'static str, Transcriber)>,
@@ -192,7 +197,7 @@ fn process(
 ) -> Result<(), String> {
     let state = app.state::<State>();
     let model = model::find(&state.config().model);
-    // Nach einem gescheiterten Download versucht es der nächste Tastendruck erneut.
+    // After a failed download the next key press tries again.
     let transcriber = match loaded {
         Some((id, ready)) if *id == model.id => ready,
         _ => {
@@ -205,10 +210,10 @@ fn process(
                     ui::show_download(app, percent);
                 }
             })?;
-            // Das alte Modell zuerst freigeben, damit nie zwei im Speicher liegen.
+            // Free the old model first, so that there are never two in memory.
             *loaded = None;
             let ready = Transcriber::load(&path, &speech)?;
-            log(&format!("Modell geladen: {}", model.id));
+            log(&format!("Model loaded: {}", model.id));
             &mut loaded.insert((model.id, ready)).1
         }
     };
@@ -219,7 +224,7 @@ fn process(
     let start = Instant::now();
     let text = transcriber.transcribe(&samples)?;
     log(&format!(
-        "{seconds:.1} s Aufnahme in {:?} umgewandelt, Text: {}",
+        "Transcribed {seconds:.1} s of audio in {:?}, text: {}",
         start.elapsed(),
         text.is_some()
     ));
@@ -227,7 +232,7 @@ fn process(
         Some(text) => state
             .platform
             .get()
-            .ok_or("Redewelle startet noch")?
+            .ok_or_else(ui::still_starting)?
             .insert(&text, target),
         None => Ok(()),
     }

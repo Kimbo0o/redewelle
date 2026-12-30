@@ -1,25 +1,26 @@
 <!doctype html>
-<html lang="de">
+<html>
   <head>
     <meta charset="utf-8" />
-    <title>Redewelle – Einstellungen</title>
+    <title>Redewelle</title>
     <link rel="stylesheet" href="style.css" />
     <script src="settings.js" defer></script>
   </head>
   <body class="settings">
-    <p id="status" role="status"><span class="dot"></span><span id="status-text">Bereit</span></p>
+    <p id="status" role="status"><span class="dot"></span><span id="status-text"></span></p>
 
-    <label for="hotkey">Taste zum Sprechen</label>
+    <!-- The texts for data-text are in settings.js. -->
+    <label for="hotkey" data-text="hotkey"></label>
     <button id="hotkey" type="button">…</button>
     <p class="hint" id="hotkey-hint"></p>
 
-    <label for="microphone">Mikrofon</label>
+    <label for="microphone" data-text="microphone"></label>
     <select id="microphone"></select>
 
-    <label for="model">Spracherkennung</label>
+    <label for="model" data-text="model"></label>
     <select id="model"></select>
 
-    <label class="check"><input id="autostart" type="checkbox" /> Beim Anmelden starten</label>
+    <label class="check"><input id="autostart" type="checkbox" /> <span data-text="autostart"></span></label>
 
     <p id="error" role="alert"></p>
   </body>

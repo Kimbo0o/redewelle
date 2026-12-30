@@ -1,4 +1,4 @@
-//! Mikrofonaufnahme. Die Daten bleiben im Arbeitsspeicher.
+//! Microphone recording. The data stays in memory.
 
 use std::{
     sync::{Arc, Mutex},
@@ -13,9 +13,11 @@ use cpal::{
 use rubato::{Fft, FixedSync, Resampler, audioadapter_buffers::owned::InterleavedOwned};
 use serde::Serialize;
 
-/// Whisper erwartet 16 kHz mono.
+use crate::i18n::tr;
+
+/// Whisper expects 16 kHz mono.
 pub const WHISPER_RATE: u32 = 16_000;
-/// Schutz, falls das Loslassen der Taste nie gemeldet wird.
+/// Safeguard in case the release of the key is never reported.
 const MAX_SECONDS: usize = 300;
 
 #[derive(Serialize)]
@@ -33,13 +35,16 @@ fn host() -> cpal::Host {
 }
 
 pub fn microphones() -> Result<Vec<Microphone>, String> {
-    let devices = host()
-        .input_devices()
-        .map_err(|e| format!("Mikrofone nicht lesbar: {e}"))?;
+    let devices = host().input_devices().map_err(|e| {
+        tr!(
+            "Cannot list microphones: {e}",
+            "Mikrofone nicht lesbar: {e}"
+        )
+    })?;
     Ok(devices
         .filter_map(|device| {
             let id = device.id().ok()?.to_string();
-            // PulseAudio führt auch die Ausgabegeräte als mithörbare Quellen.
+            // PulseAudio also lists the output devices as sources that can be monitored.
             if cfg!(target_os = "linux") && id.ends_with(".monitor") {
                 return None;
             }
@@ -63,18 +68,23 @@ impl Recording {
                 .parse()
                 .ok()
                 .and_then(|id| host.device_by_id(&id))
-                .ok_or("Das gewählte Mikrofon ist nicht angeschlossen")?,
+                .ok_or_else(|| {
+                    tr!(
+                        "The chosen microphone is not connected",
+                        "Das gewählte Mikrofon ist nicht angeschlossen",
+                    )
+                })?,
             None => host
                 .default_input_device()
-                .ok_or("Kein Mikrofon gefunden")?,
+                .ok_or_else(|| tr!("No microphone found", "Kein Mikrofon gefunden"))?,
         };
         let supported = device
             .default_input_config()
-            .map_err(|e| format!("Mikrofon nicht nutzbar: {e}"))?;
+            .map_err(|e| tr!("Microphone not usable: {e}", "Mikrofon nicht nutzbar: {e}"))?;
         let format = supported.sample_format();
         let mut config = supported.config();
         if cfg!(target_os = "linux") {
-            // Ohne Vorgabe liefert PulseAudio nur alle zwei Sekunden Daten.
+            // Without this, PulseAudio only delivers data every two seconds.
             config.buffer_size = BufferSize::Fixed(config.sample_rate / 20);
         }
         let samples = Arc::new(Mutex::new(Vec::new()));
@@ -84,10 +94,20 @@ impl Recording {
             SampleFormat::I32 => open::<i32>(&device, &config, &samples),
             SampleFormat::U8 => open::<u8>(&device, &config, &samples),
             SampleFormat::U16 => open::<u16>(&device, &config, &samples),
-            other => return Err(format!("Audioformat {other} wird nicht unterstützt")),
+            other => {
+                return Err(tr!(
+                    "Audio format {other} is not supported",
+                    "Audioformat {other} wird nicht unterstützt",
+                ));
+            }
         }
         .and_then(|stream| stream.play().map(|()| stream))
-        .map_err(|e| format!("Mikrofon lässt sich nicht öffnen: {e}"))?;
+        .map_err(|e| {
+            tr!(
+                "Cannot open the microphone: {e}",
+                "Mikrofon lässt sich nicht öffnen: {e}"
+            )
+        })?;
         Ok(Self {
             stream,
             samples,
@@ -95,9 +115,9 @@ impl Recording {
         })
     }
 
-    /// Beendet die Aufnahme und liefert 16 kHz mono.
+    /// Ends the recording and returns 16 kHz mono.
     pub fn finish(self) -> Result<Vec<f32>, String> {
-        // Den letzten, noch nicht gelieferten Block abwarten.
+        // Wait for the last block that has not been delivered yet.
         thread::sleep(Duration::from_millis(120));
         drop(self.stream);
         let samples = std::mem::take(&mut *self.samples.lock().unwrap());
@@ -127,7 +147,7 @@ where
                 }));
             }
         },
-        |e| crate::log(&format!("Fehler bei der Aufnahme: {e}")),
+        |e| crate::log(&format!("Recording error: {e}")),
         None,
     )
 }
@@ -136,7 +156,8 @@ fn resample(samples: Vec<f32>, rate: u32) -> Result<Vec<f32>, String> {
     if rate == WHISPER_RATE || samples.is_empty() {
         return Ok(samples);
     }
-    let error = |e: &dyn std::fmt::Display| format!("Umrechnung der Abtastrate: {e}");
+    let error =
+        |e: &dyn std::fmt::Display| tr!("Resampling: {e}", "Umrechnung der Abtastrate: {e}");
     let frames = samples.len();
     let input = InterleavedOwned::new_from(samples, 1, frames).map_err(|e| error(&e))?;
     let mut resampler = Fft::<f32>::new(
@@ -157,7 +178,7 @@ fn resample(samples: Vec<f32>, rate: u32) -> Result<Vec<f32>, String> {
 mod tests {
     use super::*;
 
-    /// Lauteste Zehntelsekunde als Effektivwert.
+    /// RMS of the loudest tenth of a second.
     fn loudest(samples: &[f32]) -> f32 {
         samples
             .chunks(WHISPER_RATE as usize / 10)
@@ -177,25 +198,25 @@ mod tests {
             let out = resample(tone(rate), rate).unwrap();
             assert!(
                 out.len().abs_diff(16_000) < 50,
-                "{rate} Hz ergab {} Werte",
+                "{rate} Hz yielded {} samples",
                 out.len()
             );
-            // Der Ton muss die Umrechnung mit gleicher Lautstärke überstehen.
+            // The tone must survive the conversion at the same volume.
             assert!((loudest(&out) - 0.5 / 2f32.sqrt()).abs() < 0.02);
         }
     }
 
     /// `cargo test -- --ignored records_without_gaps --nocapture`
     #[test]
-    #[ignore = "braucht ein Mikrofon"]
+    #[ignore = "needs a microphone"]
     fn records_without_gaps() {
         let start = std::time::Instant::now();
         let recording = Recording::start(None).unwrap();
-        println!("Start nach {:?}", start.elapsed());
+        println!("Started after {:?}", start.elapsed());
         thread::sleep(Duration::from_secs(3));
         let samples = recording.finish().unwrap();
         let seconds = samples.len() as f32 / WHISPER_RATE as f32;
-        println!("{seconds:.2} s, Pegel {:.4}", loudest(&samples));
+        println!("{seconds:.2} s, level {:.4}", loudest(&samples));
         assert!((2.9..3.4).contains(&seconds));
     }
 }

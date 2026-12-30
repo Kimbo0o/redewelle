@@ -1,16 +1,16 @@
-Erste Veröffentlichung von Redewelle: Taste halten, sprechen, loslassen, und der Text steht an der Cursorposition. Die Spracherkennung läuft mit Whisper auf dem eigenen Rechner.
+First release of Redewelle: hold a key, speak, release, and the text appears at the cursor position. Speech recognition runs on your own computer with Whisper.
 
-## Welche Datei?
+## Which file?
 
-| System | Datei | Stand |
+| System | File | Status |
 |---|---|---|
-| Fedora mit GNOME | `.rpm` | erprobt |
-| macOS ab 11, Apple Silicon | `.dmg` | erprobt |
-| Windows, 64 Bit | `.exe` | noch nicht erprobt |
+| Fedora with GNOME | `.rpm` | tested |
+| macOS 11 or later, Apple Silicon | `.dmg` | tested |
+| Windows, 64-bit | `.exe` | not tested yet |
 
-## Gut zu wissen
+## Good to know
 
-- Beim ersten Start lädt Redewelle das Sprachmodell: 574 MB unter Fedora und macOS, 488 MB unter Windows. Danach arbeitet sie offline.
-- Die Pakete sind nicht signiert. macOS hält die App deshalb zuerst für beschädigt, und Windows kann beim Installieren warnen. Die Abhilfe für macOS steht im [README](https://github.com/Kimbo0o/redewelle#macos).
-- GNOME zeigt das Tray-Symbol nur mit einer Erweiterung an, siehe [README](https://github.com/Kimbo0o/redewelle#fedora-mit-gnome).
-- Erkannt wird Deutsch, auch mit englischen Fachbegriffen.
+- Redewelle recognizes German, including English technical terms. Other languages are not supported yet. The user interface is available in English and German.
+- At the first start, Redewelle downloads the speech model: 574 MB on Fedora and macOS, 488 MB on Windows. After that it works offline.
+- The packages are not signed. macOS therefore first claims that the app is damaged, and Windows may show a warning during installation. The fix for macOS is in the [README](https://github.com/Kimbo0o/redewelle#macos).
+- GNOME only shows the tray icon with an extension, see the [README](https://github.com/Kimbo0o/redewelle#fedora-with-gnome).

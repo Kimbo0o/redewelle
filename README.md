@@ -1,65 +1,66 @@
 # Redewelle
 
-**Diktieren per Tastendruck.** Taste halten, sprechen, loslassen: Redewelle wandelt Sprache mit Whisper in Text um und fügt ihn an der Cursorposition des aktiven Programms ein. Alles läuft auf dem eigenen Rechner.
+**Push-to-talk dictation.** Hold a key, speak, release: Redewelle turns your speech into text with Whisper and inserts it at the cursor position of the active program. Everything runs on your own computer.
 
-![Anzeige am Bildschirmrand: „Hört zu“, solange die Taste gehalten wird, danach „Verarbeitet“, bei Problemen eine Fehlermeldung. Darunter die drei Tray-Symbole: weiße Welle für „Bereit“, rot für „Hört zu“, blau für „Verarbeitet“.](docs/bilder/zustaende.png)
+![The overlay at the bottom of the screen: "Listening" while the key is held, then "Processing", and an error message if something goes wrong. Below it the three tray icons: a white wave for "Ready", red for "Listening", blue for "Processing".](docs/images/states.png)
 
-- **Bedienung:** Standardtaste ist F6. Unter Linux fügt Shift+F6 in Terminals ein.
-- **Sprache:** Deutsch, auch mit englischen Fachbegriffen.
-- **Datenschutz:** Aufnahmen bleiben im Arbeitsspeicher und werden nach der Umwandlung verworfen. Das Internet braucht Redewelle nur, um die Sprachmodelle zu laden.
-- **Autostart:** Redewelle startet beim Anmelden. Das lässt sich abschalten.
+- **Usage:** The default key is F6. On Linux, Shift+F6 inserts into terminals.
+- **Dictation language:** German, including English technical terms. Other languages are not supported yet.
+- **User interface:** English or German, depending on the system language.
+- **Privacy:** Recordings stay in memory and are discarded after transcription. Redewelle only needs the internet to download the speech models.
+- **Autostart:** Redewelle starts at login. You can turn this off.
 
-## Stand
+## Status
 
-| System | Stand |
+| System | Status |
 |---|---|
-| Fedora 45 mit GNOME | erprobt |
-| macOS ab 11, Apple Silicon | erprobt |
-| Windows | Paket wird gebaut, noch nicht erprobt |
+| Fedora 45 with GNOME | tested |
+| macOS 11 or later, Apple Silicon | tested |
+| Windows | package is built, not tested yet |
 
-Fertige Pakete stehen unter [Releases](https://github.com/Kimbo0o/redewelle/releases). Zwischenstände entstehen bei jedem Push in [GitHub Actions](https://github.com/Kimbo0o/redewelle/actions) und hängen dort am jeweiligen Lauf. Dafür muss man bei GitHub angemeldet sein.
+Packages are available under [Releases](https://github.com/Kimbo0o/redewelle/releases). Every push also builds packages in [GitHub Actions](https://github.com/Kimbo0o/redewelle/actions), attached to the respective run. Downloading those requires a GitHub login.
 
-## Einstellungen
+## Settings
 
-Taste, Mikrofon und Sprachmodell lassen sich über das Tray-Symbol ändern. Ein zweiter Start des Programms öffnet die Einstellungen ebenfalls.
+The key, microphone and speech model can be changed through the tray icon. Starting the program a second time also opens the settings.
 
-<img src="docs/bilder/einstellungen.png" width="522" alt="Einstellungsfenster mit Taste zum Sprechen, Mikrofon, Spracherkennung und Autostart">
+<img src="docs/images/settings.png" width="522" alt="Settings window with push-to-talk key, microphone, speech recognition and autostart">
 
-| Modell | Größe | Geeignet für |
+| Model | Size | Suitable for |
 |---|---|---|
-| `large-v3-turbo` | 574 MB | genaueste Erkennung, braucht eine Grafikkarte; Standard unter Linux und macOS |
-| `small` | 488 MB | Rechner ohne passende Grafikkarte; Standard unter Windows |
-| `base` | 148 MB | schwache Rechner, ungenauer |
+| `large-v3-turbo` | 574 MB | most accurate, needs a graphics card; default on Linux and macOS |
+| `small` | 488 MB | computers without a suitable graphics card; default on Windows |
+| `base` | 148 MB | slow computers, less accurate |
 
-Das gewählte Modell wird beim ersten Start geladen.
+The chosen model is downloaded at the first start.
 
-## Fedora mit GNOME
+## Fedora with GNOME
 
-GNOME zeigt Tray-Symbole nur mit der Erweiterung „AppIndicator and KStatusNotifierItem Support“:
+GNOME only shows tray icons with the extension "AppIndicator and KStatusNotifierItem Support":
 
 ```sh
 sudo dnf install gnome-shell-extension-appindicator
 gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com
 ```
 
-Beim ersten Start fragt GNOME nach der Taste und nach der Erlaubnis zur Fernsteuerung. Letztere braucht Redewelle, um Text einzufügen.
+At the first start, GNOME asks for the key and for permission to control the computer remotely. Redewelle needs the latter to insert text.
 
 ## macOS
 
-Bekannte Einschränkung: Das Paket ist nicht signiert. macOS meldet deshalb beim ersten Öffnen, Redewelle sei beschädigt. Abhilfe, auch nach jedem neu heruntergeladenen Paket:
+Known limitation: the package is not signed. macOS therefore claims that Redewelle is damaged when you first open it. To fix this, also after every newly downloaded package:
 
-1. Redewelle aus dem Image in den Ordner „Programme“ ziehen, nicht direkt aus dem Image starten.
-2. Die Sperre im Terminal aufheben:
+1. Drag Redewelle from the disk image into the Applications folder, do not start it from the image.
+2. Remove the quarantine in the terminal:
 
    ```sh
    xattr -dr com.apple.quarantine /Applications/Redewelle.app
    ```
 
-Damit Redewelle Text einfügen kann, muss sie in den Systemeinstellungen unter „Datenschutz & Sicherheit“ > „Bedienungshilfen“ eingeschaltet sein.
+To insert text, Redewelle must be enabled in the System Settings under "Privacy & Security" > "Accessibility".
 
-## Bauen
+## Building
 
-Unter Fedora, zum Beispiel in einer Toolbox:
+On Fedora, for example in a toolbox:
 
 ```sh
 sudo dnf install rust cargo cmake gcc-c++ clang-devel alsa-lib-devel webkit2gtk4.1-devel \
@@ -69,19 +70,19 @@ cargo test
 cd app && npx @tauri-apps/cli@2 build --bundles rpm
 ```
 
-Bricht der Bau beim Linken mit `undefined reference to matmul_…` ab, reicht der Arbeitsspeicher nicht. Dann hilft `cargo clean` und danach `ulimit -S -s 2048` vor dem Bauen.
+If linking fails with `undefined reference to matmul_…`, there is not enough memory. Run `cargo clean`, then `ulimit -S -s 2048`, and build again.
 
-Nach geänderten Abhängigkeiten die Lizenzhinweise neu erzeugen, sonst schlägt die Prüfung auf GitHub fehl:
+After changing dependencies, regenerate the license notices, otherwise the check on GitHub fails:
 
 ```sh
 cargo install --locked cargo-about@0.9.3 --features cli
 cargo about generate --locked --fail -m app/Cargo.toml -c about.toml about.hbs -o THIRD-PARTY-LICENSES.txt
 ```
 
-Ein neuer Release: Version in `app/Cargo.toml` und Text in `.github/release-notes.md` anpassen, `cargo check` ausführen und pushen. Danach in GitHub Actions den Build auf `main` von Hand starten („Run workflow“). Er legt einen Entwurf mit allen Paketen an, den man prüft und veröffentlicht.
+To prepare a release, adjust the version in `app/Cargo.toml` and the text in `.github/release-notes.md`, run `cargo check` and push. Then start the build on `main` by hand in GitHub Actions ("Run workflow"). It creates a draft with all packages, ready to be checked and published.
 
-Architekturentscheidungen stehen in [docs/adr](docs/adr/README.md).
+Architecture decisions are documented in [docs/adr](docs/adr/README.md).
 
-## Lizenz
+## License
 
-[MIT](LICENSE). Die Spracherkennung nutzt [whisper.cpp](https://github.com/ggml-org/whisper.cpp) und Modelle von OpenAI. Die Lizenzen aller enthaltenen Bibliotheken stehen in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt) und liegen den fertigen Paketen bei.
+[MIT](LICENSE). Speech recognition uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and models by OpenAI. The licenses of all included libraries are in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt), which is also part of the packages.

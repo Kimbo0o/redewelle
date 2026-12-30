@@ -1,4 +1,4 @@
-//! Einstellungen als JSON-Datei im Konfigurationsordner des Benutzers.
+//! Settings as a JSON file in the user's configuration folder.
 
 use std::{fs, io, path::Path};
 
@@ -9,13 +9,13 @@ pub const DEFAULT_HOTKEY: &str = "F6";
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
-    /// Unter Linux nur der Vorschlag für den Systemdialog, dort entscheidet GNOME.
+    /// On Linux only a suggestion for the system dialog, GNOME decides there.
     pub hotkey: String,
-    /// Kennung des Mikrofons, `None` steht für das Standardmikrofon.
+    /// ID of the microphone, `None` means the default microphone.
     pub microphone: Option<String>,
-    /// Kennung aus `model::MODELS`.
+    /// ID from `model::MODELS`.
     pub model: String,
-    /// Beim Anmelden starten.
+    /// Start at login.
     pub autostart: bool,
 }
 
@@ -31,11 +31,11 @@ impl Default for Config {
 }
 
 impl Config {
-    /// Fehlt die Datei oder ist sie beschädigt, gelten die Standardwerte.
+    /// Falls back to the defaults if the file is missing or damaged.
     pub fn load(path: &Path) -> Self {
         match fs::read(path) {
             Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|e| {
-                crate::log(&format!("Einstellungen unlesbar, nutze Standardwerte: {e}"));
+                crate::log(&format!("Settings unreadable, using defaults: {e}"));
                 Self::default()
             }),
             Err(_) => Self::default(),
@@ -60,13 +60,13 @@ mod tests {
         let path = dir.join("config.json");
         let config = Config {
             hotkey: "Ctrl+F7".into(),
-            microphone: Some("pulseaudio:mikro".into()),
+            microphone: Some("pulseaudio:mic".into()),
             model: "base".into(),
             autostart: false,
         };
         config.save(&path).unwrap();
         assert_eq!(Config::load(&path), config);
-        fs::write(&path, "{kaputt").unwrap();
+        fs::write(&path, "{broken").unwrap();
         assert_eq!(Config::load(&path), Config::default());
         fs::remove_dir_all(dir).unwrap();
     }

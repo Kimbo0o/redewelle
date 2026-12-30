@@ -1,4 +1,4 @@
-/* body ist das ganze Fenster (340x90) samt Platz für den Schatten, .pill die sichtbare Fläche. */
+/* body is the whole window (340x90) including room for the shadow, .pill is the visible area. */
 body {
   --surface: #2e2e32;
   --text: #f6f5f4;
@@ -29,7 +29,7 @@ body {
   padding: 8px 24px 8px 20px;
   border-radius: 26px;
   background: var(--surface);
-  /* Innen eine helle Haarlinie für dunkle, außen eine dunkle für helle Hintergründe. */
+  /* A light hairline inside for dark backgrounds, a dark one outside for light backgrounds. */
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.11),
     0 0 0 1px rgba(0, 0, 0, 0.22),
@@ -48,7 +48,7 @@ body {
   align-items: center;
   height: 32px;
 }
-/* Jeder Balken belegt 5 px, egal ob als Strich (3 px) oder als Perle (4 px). */
+/* Each bar takes up 5 px, whether as a line (3 px) or as a bead (4 px). */
 .wave i {
   flex: none;
   width: 3px;
@@ -79,7 +79,7 @@ body {
 .wave i:nth-child(19) { --h: 8px; --t: 1.74s; --d: -1.56s; --o: 0.810s; }
 .wave i:nth-child(20) { --h: 10px; --t: 1.62s; --d: -0.23s; --o: 0.855s; }
 .wave i:nth-child(21) { --h: 4px; --t: 1.26s; --d: -0.60s; --o: 0.900s; }
-/* Zum Rand hin läuft die Welle aus. */
+/* The wave fades out towards the edges. */
 .wave i:nth-child(-n + 2),
 .wave i:nth-last-child(-n + 2) { opacity: 0.4; }
 .wave i:nth-child(3),
@@ -93,12 +93,12 @@ body {
   height: 34px;
 }
 
-/* Hört zu: helle, lebhafte Striche */
+/* Listening: bright, lively lines */
 body[data-kind="listening"] .wave i {
   animation: voice var(--t) ease-in-out var(--d) infinite;
 }
 
-/* Verarbeitet: die Striche werden zu Perlen, die als ruhige Sinuslinie durchlaufen */
+/* Processing: the lines turn into beads that move along a calm sine wave */
 body[data-kind="working"] .wave { color: var(--accent); }
 body[data-kind="working"] .wave i {
   width: 4px;
@@ -107,7 +107,7 @@ body[data-kind="working"] .wave i {
   animation: bead 0.8s ease-in-out calc(var(--o) * 2 - 4s) infinite alternate;
 }
 
-/* Fehler: durchgestrichene Welle, kleinerer Text darf umbrechen, die Pille schüttelt einmal */
+/* Error: crossed-out wave, smaller text may wrap, the pill shakes once */
 body[data-kind="failed"] .wave { display: none; }
 body[data-kind="failed"] .sign { display: block; }
 body[data-kind="failed"] .pill {

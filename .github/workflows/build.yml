@@ -13,29 +13,29 @@ concurrency:
 
 env:
   TAURI_CLI: "@tauri-apps/cli@2.13.1"
-  FEDORA_PAKETE: >-
+  FEDORA_PACKAGES: >-
     rust cargo clippy rustfmt cargo-deny cmake gcc gcc-c++ clang-devel alsa-lib-devel
     webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel openssl-devel dbus-devel
     vulkan-headers vulkan-loader-devel spirv-headers-devel glslc nodejs-npm rpm-build git
 
-# Zu `ulimit` in den Fedora-Jobs: whisper.cpp startet beim Bauen für Vulkan über 1000 Threads mit je
-# 8 MB Stapel. Auf den kleinen GitHub-Rechnern schlägt dann `fork` fehl, und es fehlen ohne
-# Fehlermeldung Shader, was erst der Linker bemerkt. 2 MB je Thread genügen.
+# About `ulimit` in the Fedora jobs: when building for Vulkan, whisper.cpp starts over 1000 threads
+# with a stack of 8 MB each. On the small GitHub machines `fork` then fails, and shaders are missing
+# without an error message until the linker notices. 2 MB per thread are enough.
 jobs:
-  pruefen:
-    name: Prüfen
+  check:
+    name: Check
     runs-on: ubuntu-latest
     container: fedora:45
     defaults:
       run:
         shell: sh -c "ulimit -S -s 2048 && exec sh -e {0}"
     steps:
-      - run: dnf install -y $FEDORA_PAKETE
+      - run: dnf install -y $FEDORA_PACKAGES
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
       - run: cargo deny check
-      - name: Lizenzhinweise aktuell?
+      - name: Check that the license notices are up to date
         run: |
           cargo install --locked cargo-about@0.9.3 --features cli
           ~/.cargo/bin/cargo-about about generate --locked --fail -m app/Cargo.toml -c about.toml about.hbs -o /tmp/licenses.txt
@@ -51,7 +51,7 @@ jobs:
       run:
         shell: sh -c "ulimit -S -s 2048 && exec sh -e {0}"
     steps:
-      - run: dnf install -y $FEDORA_PAKETE
+      - run: dnf install -y $FEDORA_PACKAGES
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
       - run: npx --yes $TAURI_CLI build --bundles rpm
@@ -68,8 +68,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS, os: macos-latest, bundle: dmg, endung: dmg }
-          - { name: Windows, os: windows-latest, bundle: nsis, endung: exe }
+          - { name: macOS, os: macos-latest, bundle: dmg, extension: dmg }
+          - { name: Windows, os: windows-latest, bundle: nsis, extension: exe }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -84,14 +84,14 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: redewelle-${{ matrix.name }}
-          path: target/release/bundle/${{ matrix.bundle }}/*.${{ matrix.endung }}
+          path: target/release/bundle/${{ matrix.bundle }}/*.${{ matrix.extension }}
           if-no-files-found: error
 
-  # Nur von Hand („Run workflow“). Legt einen Entwurf an, den Tag setzt GitHub erst beim Veröffentlichen.
+  # Only by hand ("Run workflow"). Creates a draft, GitHub only sets the tag when it is published.
   release:
-    name: Release-Entwurf
+    name: Draft release
     if: github.event_name == 'workflow_dispatch'
-    needs: [pruefen, fedora, desktop]
+    needs: [check, fedora, desktop]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -101,16 +101,16 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
-          path: pakete
+          path: packages
           merge-multiple: true
       - run: |
           tag="v$(sed -n 's/^version = "\(.*\)"/\1/p' app/Cargo.toml | head -1)"
-          entwurf=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)
-          if [ "$entwurf" = false ]; then
-            echo "$tag ist schon veröffentlicht. Zuerst die Version in app/Cargo.toml erhöhen."
+          draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [ "$draft" = false ]; then
+            echo "$tag is already published. Increase the version in app/Cargo.toml first."
             exit 1
-          elif [ "$entwurf" = true ]; then
+          elif [ "$draft" = true ]; then
             gh release delete "$tag" --yes
           fi
-          gh release create "$tag" pakete/* --draft --target "$GITHUB_SHA" \
+          gh release create "$tag" packages/* --draft --target "$GITHUB_SHA" \
             --title "Redewelle ${tag#v}" --notes-file .github/release-notes.md

@@ -6,7 +6,7 @@ targets = [
 ]
 
 [licenses]
-# Freizügige Lizenzen. MPL-2.0 gilt nur für Änderungen an den jeweiligen Dateien selbst.
+# Permissive licenses. MPL-2.0 only applies to changes to the respective files themselves.
 allow = [
   "Apache-2.0",
   "Apache-2.0 WITH LLVM-exception",

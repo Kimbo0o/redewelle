@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["app"]
 
-# Weniger Debug-Informationen, damit target/ nicht unnötig wächst.
+# Less debug information, so that target/ does not grow needlessly.
 [profile.dev]
 debug = "line-tables-only"
 

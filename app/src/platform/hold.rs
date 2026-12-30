@@ -1,18 +1,18 @@
-//! Erkennt, wann eine gehaltene Taste losgelassen wurde.
+//! Detects when a held key has been released.
 //!
-//! GNOME meldet das Loslassen von Shift+F6 nur, wenn F6 vor Shift losgelassen wird. Solange die
-//! Taste unten ist, meldet es sie aber regelmäßig neu. Bleibt das aus, gilt sie als losgelassen.
+//! GNOME only reports the release of Shift+F6 if F6 is released before Shift. But while the key is
+//! down, GNOME keeps reporting it. Once that stops, the key counts as released.
 
 use std::time::{Duration, Instant};
 
-/// So lange dürfen die Wiederholungen ausbleiben (üblich sind 30 ms Abstand).
+/// How long the repeats may stay away (usually they come every 30 ms).
 const SILENCE: Duration = Duration::from_millis(250);
 
 #[derive(Default)]
 pub struct Hold {
     held: Option<Held>,
-    /// Gemessene Zeit bis zur ersten Wiederholung. Ohne sie lässt sich ein kurzes Antippen
-    /// nicht von abgeschalteter Tastenwiederholung unterscheiden.
+    /// Measured time until the first repeat. Without it, a short tap cannot be told apart from
+    /// disabled key repeat.
     first_gap: Option<Duration>,
 }
 
@@ -23,7 +23,7 @@ struct Held {
 }
 
 impl Hold {
-    /// Liefert `true`, wenn die Taste neu gedrückt wurde.
+    /// Returns `true` if the key was newly pressed.
     pub fn pressed(&mut self, id: &'static str, now: Instant) -> bool {
         let Some(held) = &mut self.held else {
             self.held = Some(Held {
@@ -33,7 +33,7 @@ impl Hold {
             });
             return true;
         };
-        // Auch die andere Kombination zählt: Ohne Shift wird aus Shift+F6 beim Halten F6.
+        // The other combination counts too: without Shift, a held Shift+F6 turns into F6.
         if !held.repeating {
             held.repeating = true;
             self.first_gap = Some(now - held.last);
@@ -42,12 +42,12 @@ impl Hold {
         false
     }
 
-    /// Liefert `true`, wenn damit die laufende Aufnahme endet.
+    /// Returns `true` if this ends the running recording.
     pub fn released(&mut self, id: &str) -> bool {
         self.held.take_if(|held| held.id == id).is_some()
     }
 
-    /// Ab wann die Taste ohne weitere Meldung als losgelassen gilt.
+    /// When the key counts as released if nothing more is reported.
     pub fn deadline(&self) -> Option<Instant> {
         let held = self.held.as_ref()?;
         let gap = if held.repeating {
@@ -84,14 +84,14 @@ mod tests {
     fn missing_repeats_end_the_hold() {
         let (mut hold, start) = (Hold::default(), Instant::now());
         hold.pressed("shift", start);
-        // Vielleicht ist die Wiederholung abgeschaltet, also nicht abbrechen.
+        // Key repeat may be disabled, so do not stop.
         assert_eq!(hold.deadline(), None);
         hold.pressed("shift", start + 500 * MS);
-        // Shift losgelassen, F6 noch unten.
-        assert!(!hold.pressed("ohne", start + 530 * MS));
+        // Shift released, F6 still down.
+        assert!(!hold.pressed("plain", start + 530 * MS));
         assert_eq!(hold.deadline(), Some(start + 780 * MS));
         hold.expire();
-        // Kurzes Antippen: Die Zeit bis zur ersten Wiederholung ist jetzt bekannt.
+        // Short tap: the time until the first repeat is known by now.
         let tap = start + 2000 * MS;
         assert!(hold.pressed("shift", tap));
         assert_eq!(hold.deadline(), Some(tap + 750 * MS));

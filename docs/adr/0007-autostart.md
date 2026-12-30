@@ -1,19 +1,19 @@
-# 0007: Start beim Anmelden
+# 0007: Start at login
 
-- Status: angenommen, unter Fedora 45 mit GNOME 51 erprobt; macOS und Windows ungetestet
-- Datum: 2026-12-30
+- Status: accepted, tested on Fedora 45 with GNOME 51; macOS and Windows untested
+- Date: 2026-12-30
 
-## Kontext
+## Context
 
-Redewelle soll ohne eigenes Zutun bereitstehen, sobald man den Rechner benutzt.
+Redewelle should be available without any action as soon as the computer is in use.
 
-## Entscheidung
+## Decision
 
-- Redewelle startet beim Anmelden, abschaltbar in den Einstellungen.
-- Umgesetzt mit `tauri-plugin-autostart`. Redewelle trägt sich bei jedem Start neu ein, damit der Eintrag auf das zuletzt gestartete Programm zeigt.
-- Redewelle läuft nur einmal (`tauri-plugin-single-instance`). Ein zweiter Start öffnet die Einstellungen.
-- Direkt nach dem Anmelden ist das Portal unter Linux womöglich noch nicht bereit. Redewelle versucht die Tastenerfassung deshalb bis zu fünfmal im Abstand von drei Sekunden.
+- Redewelle starts at login, which can be turned off in the settings.
+- Implemented with `tauri-plugin-autostart`. Redewelle registers itself again at every start, so that the entry points to the program started last.
+- Only one instance of Redewelle runs (`tauri-plugin-single-instance`). A second start opens the settings.
+- Right after login the portal on Linux may not be ready yet. Redewelle therefore tries to capture the key up to five times, three seconds apart.
 
-## Folgen
+## Consequences
 
-- Startet man eine selbst gebaute Fassung, zeigt der Autostart danach auf diese, bis das installierte Programm wieder einmal gestartet wird.
+- After starting a self-built version, autostart points to that version until the installed program is started again.

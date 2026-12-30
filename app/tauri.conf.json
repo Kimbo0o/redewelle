@@ -21,6 +21,14 @@
       "../THIRD-PARTY-LICENSES.txt": "THIRD-PARTY-LICENSES.txt"
     },
     "linux": { "rpm": { "depends": ["vulkan-loader"] } },
-    "macOS": { "infoPlist": "Info.plist", "minimumSystemVersion": "11.0" }
+    "macOS": {
+      "infoPlist": "Info.plist",
+      "minimumSystemVersion": "11.0",
+      "files": {
+        "Resources/en.lproj/InfoPlist.strings": "macos/en.strings",
+        "Resources/de.lproj/InfoPlist.strings": "macos/de.strings"
+      }
+    },
+    "windows": { "nsis": { "languages": ["English", "German"] } }
   }
 }

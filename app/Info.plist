@@ -3,7 +3,14 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>Redewelle wandelt gesprochenen Text lokal in geschriebenen Text um.</string>
+  <string>Redewelle turns speech into text on this computer.</string>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>de</string>
+  </array>
   <key>LSUIElement</key>
   <true/>
 </dict>
