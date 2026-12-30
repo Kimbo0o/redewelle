@@ -1,16 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect x="50" y="242" width="924" height="540" rx="270" fill="#fffdf0" stroke="#16181d" stroke-width="44"/>
-  <rect x="149" y="467" width="30" height="90" rx="15" fill="#16181d"/>
-  <rect x="207" y="427" width="30" height="170" rx="15" fill="#16181d"/>
-  <rect x="265" y="377" width="30" height="270" rx="15" fill="#16181d"/>
-  <rect x="323" y="342" width="30" height="340" rx="15" fill="#16181d"/>
-  <rect x="381" y="387" width="30" height="250" rx="15" fill="#16181d"/>
-  <rect x="439" y="437" width="30" height="150" rx="15" fill="#16181d"/>
-  <rect x="497" y="477" width="30" height="70" rx="15" fill="#16181d"/>
-  <rect x="555" y="437" width="30" height="150" rx="15" fill="#16181d"/>
-  <rect x="613" y="387" width="30" height="250" rx="15" fill="#16181d"/>
-  <rect x="671" y="342" width="30" height="340" rx="15" fill="#16181d"/>
-  <rect x="729" y="377" width="30" height="270" rx="15" fill="#16181d"/>
-  <rect x="787" y="427" width="30" height="170" rx="15" fill="#16181d"/>
-  <rect x="845" y="467" width="30" height="90" rx="15" fill="#16181d"/>
+  <defs>
+    <linearGradient id="flaeche" x2="0" y2="1">
+      <stop stop-color="#5a5a62"/>
+      <stop offset="1" stop-color="#333338"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="112" width="824" height="824" rx="200" fill="#17171a"/>
+  <rect x="100" y="88" width="824" height="824" rx="200" fill="url(#flaeche)"/>
+  <!-- Helle Kante wie bei der Anzeige, sonst verschwimmt die Fläche auf dunklem Grund. -->
+  <rect x="106" y="94" width="812" height="812" rx="194" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="12"/>
+  <!-- Dieselbe Welle wie in hoert-zu.svg. -->
+  <path transform="translate(176 164) scale(10.5)" d="M8 32C14 32 14 16 21 16C30 16 28 48 37 48C45 48 43 26 49 26C53 26 53 32 56 32" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
