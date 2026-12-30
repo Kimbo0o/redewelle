@@ -114,11 +114,11 @@ mod tests {
     }
 
     /// Braucht einen Ordner mit den Modellen und `test.wav` (16 kHz, mono, 16 Bit):
-    /// `WHISPR_TEST_MODEL=base WHISPR_TEST_DIR=… cargo test --release -- --ignored --nocapture hears_only_speech`
+    /// `REDEWELLE_TEST_MODEL=base REDEWELLE_TEST_DIR=… cargo test --release -- --ignored --nocapture hears_only_speech`
     #[test]
     #[ignore = "braucht Modelle und Aufnahme"]
     fn hears_only_speech() {
-        let dir = std::path::PathBuf::from(std::env::var("WHISPR_TEST_DIR").unwrap());
+        let dir = std::path::PathBuf::from(std::env::var("REDEWELLE_TEST_DIR").unwrap());
         let wav = std::fs::read(dir.join("test.wav")).unwrap();
         let speech: Vec<f32> = wav[44..]
             .as_chunks::<2>()
@@ -129,7 +129,7 @@ mod tests {
         let load = |model: &crate::model::Model| dir.join(model.file);
         let mut transcriber = Transcriber::load(
             &load(crate::model::find(
-                &std::env::var("WHISPR_TEST_MODEL").unwrap_or("base".into()),
+                &std::env::var("REDEWELLE_TEST_MODEL").unwrap_or("base".into()),
             )),
             &load(&crate::model::SPEECH_MODEL),
         )

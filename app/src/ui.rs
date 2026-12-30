@@ -89,14 +89,14 @@ struct StatusView {
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let line = MenuItem::with_id(app, "status", "whispr: Bereit", false, None::<&str>)?;
+    let line = MenuItem::with_id(app, "status", "Redewelle: Bereit", false, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Einstellungen …", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Beenden", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&line, &separator, &settings, &quit])?;
-    let tray = TrayIconBuilder::with_id("whispr")
+    let tray = TrayIconBuilder::with_id("redewelle")
         .icon_templated(READY)
-        .tooltip("whispr: Bereit")
+        .tooltip("Redewelle: Bereit")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "settings" => open_settings(app),
@@ -106,7 +106,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .build(app)?;
 
     let overlay = WebviewWindowBuilder::new(app, "overlay", WebviewUrl::App("overlay.html".into()))
-        .title("whispr")
+        .title("Redewelle")
         .inner_size(OVERLAY_WIDTH, OVERLAY_HEIGHT)
         .decorations(false)
         .transparent(true)
@@ -168,7 +168,7 @@ pub fn finish(app: &AppHandle, result: Result<(), String>) {
 
 fn render(app: &AppHandle, ui: &Ui, previous: &Status, status: &Status) -> tauri::Result<()> {
     let text = status.text();
-    let title = format!("whispr: {text}");
+    let title = format!("Redewelle: {text}");
     if previous.kind() != status.kind() {
         let icon = Some(status.icon());
         // Ohne Farbe passt macOS das Symbol selbst an eine helle oder dunkle Menüleiste an.
@@ -206,7 +206,7 @@ pub fn open_settings(app: &AppHandle) {
     // Windows blockiert, wenn das Fenster direkt im Menü-Ereignis entsteht.
     thread::spawn(move || {
         let window = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::default())
-            .title("whispr – Einstellungen")
+            .title("Redewelle – Einstellungen")
             .inner_size(520.0, 460.0)
             .resizable(false)
             .build();
@@ -308,7 +308,7 @@ pub fn change_hotkey(app: AppHandle, hotkey: String) -> Result<(), String> {
     state
         .platform
         .get()
-        .ok_or("whispr startet noch")?
+        .ok_or("Redewelle startet noch")?
         .change_hotkey(&hotkey)?;
     if Current::SYSTEM_HOTKEY_DIALOG {
         return Ok(());

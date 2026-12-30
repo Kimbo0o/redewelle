@@ -1,13 +1,37 @@
-# whispr
+# Redewelle
 
-Taste halten, sprechen, loslassen: whispr wandelt Sprache lokal mit Whisper in Text um und fügt ihn an der Cursorposition des aktiven Programms ein.
+**Diktieren per Tastendruck.** Taste halten, sprechen, loslassen: Redewelle wandelt Sprache mit Whisper in Text um und fügt ihn an der Cursorposition des aktiven Programms ein. Alles läuft auf dem eigenen Rechner.
 
-- Standardtaste ist F6. Unter Linux fügt Shift+F6 in Terminals ein. Taste, Mikrofon und Sprachmodell lassen sich über das Tray-Symbol ändern.
-- Beim ersten Start werden die Sprachmodelle geladen (575 MB, kleinere sind wählbar), danach arbeitet whispr offline.
-- whispr startet beim Anmelden. Das lässt sich in den Einstellungen abschalten.
-- Aufnahmen bleiben im Arbeitsspeicher und werden nach der Umwandlung verworfen.
+![Anzeige am Bildschirmrand: „Hört zu“, solange die Taste gehalten wird, danach „Verarbeitet“, bei Problemen eine Fehlermeldung. Darunter das jeweils passende Tray-Symbol.](docs/bilder/zustaende.png)
 
-Stand: in Entwicklung. Unter Fedora mit GNOME erprobt, für macOS und Windows bisher ungetestet.
+- **Bedienung:** Standardtaste ist F6. Unter Linux fügt Shift+F6 in Terminals ein.
+- **Sprache:** Deutsch, auch mit englischen Fachbegriffen.
+- **Datenschutz:** Aufnahmen bleiben im Arbeitsspeicher und werden nach der Umwandlung verworfen. Das Internet braucht Redewelle nur, um die Sprachmodelle zu laden.
+- **Autostart:** Redewelle startet beim Anmelden. Das lässt sich abschalten.
+
+## Stand
+
+| System | Stand |
+|---|---|
+| Fedora 45 mit GNOME | erprobt |
+| macOS ab 11, Apple Silicon | Paket startet, Diktieren noch nicht erprobt |
+| Windows | Paket wird gebaut, noch nicht erprobt |
+
+Fertige Pakete entstehen bei jedem Push in GitHub Actions und hängen dort am jeweiligen Lauf. Zum Herunterladen muss man bei GitHub angemeldet sein.
+
+## Einstellungen
+
+Taste, Mikrofon und Sprachmodell lassen sich über das Tray-Symbol ändern. Ein zweiter Start des Programms öffnet die Einstellungen ebenfalls.
+
+<img src="docs/bilder/einstellungen.png" width="522" alt="Einstellungsfenster mit Taste zum Sprechen, Mikrofon, Spracherkennung und Autostart">
+
+| Modell | Größe | Geeignet für |
+|---|---|---|
+| `large-v3-turbo` | 574 MB | genaueste Erkennung, braucht eine Grafikkarte; Standard unter Linux und macOS |
+| `small` | 488 MB | Rechner ohne passende Grafikkarte; Standard unter Windows |
+| `base` | 148 MB | schwache Rechner, ungenauer |
+
+Das gewählte Modell wird beim ersten Start geladen.
 
 ## Fedora mit GNOME
 
@@ -18,22 +42,24 @@ sudo dnf install gnome-shell-extension-appindicator
 gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com
 ```
 
-Beim ersten Start fragt GNOME nach der Taste und nach der Erlaubnis zur Fernsteuerung. Letztere braucht whispr, um Text einzufügen.
+Beim ersten Start fragt GNOME nach der Taste und nach der Erlaubnis zur Fernsteuerung. Letztere braucht Redewelle, um Text einzufügen.
 
 ## macOS
 
-Bekannte Einschränkung: Das Paket ist nicht signiert. macOS meldet deshalb beim ersten Öffnen, whispr sei beschädigt. Abhilfe, auch nach jedem neu heruntergeladenen Paket:
+Bekannte Einschränkung: Das Paket ist nicht signiert. macOS meldet deshalb beim ersten Öffnen, Redewelle sei beschädigt. Abhilfe, auch nach jedem neu heruntergeladenen Paket:
 
-1. whispr aus dem Image in den Ordner „Programme“ ziehen, nicht direkt aus dem Image starten.
+1. Redewelle aus dem Image in den Ordner „Programme“ ziehen, nicht direkt aus dem Image starten.
 2. Die Sperre im Terminal aufheben:
 
    ```sh
-   xattr -dr com.apple.quarantine /Applications/whispr.app
+   xattr -dr com.apple.quarantine /Applications/Redewelle.app
    ```
+
+Damit Redewelle Text einfügen kann, muss sie in den Systemeinstellungen unter „Datenschutz & Sicherheit“ > „Bedienungshilfen“ eingeschaltet sein.
 
 ## Bauen
 
-Fertige Pakete für Fedora, macOS und Windows entstehen bei jedem Push in GitHub Actions. Das macOS-Paket ist für Apple Silicon ab macOS 11. Lokal unter Fedora, zum Beispiel in einer Toolbox:
+Unter Fedora, zum Beispiel in einer Toolbox:
 
 ```sh
 sudo dnf install rust cargo cmake gcc-c++ clang-devel alsa-lib-devel webkit2gtk4.1-devel \
@@ -43,4 +69,10 @@ cargo test
 cd app && npx @tauri-apps/cli@2 build --bundles rpm
 ```
 
-Entscheidungen stehen in [docs/adr](docs/adr/README.md).
+Bricht der Bau beim Linken mit `undefined reference to matmul_…` ab, reicht der Arbeitsspeicher nicht. Dann hilft `cargo clean` und danach `ulimit -S -s 2048` vor dem Bauen.
+
+Architekturentscheidungen stehen in [docs/adr](docs/adr/README.md).
+
+## Lizenz
+
+[MIT](LICENSE). Die Spracherkennung nutzt [whisper.cpp](https://github.com/ggml-org/whisper.cpp) und Modelle von OpenAI.

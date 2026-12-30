@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>whispr wandelt gesprochenen Text lokal in geschriebenen Text um.</string>
+  <string>Redewelle wandelt gesprochenen Text lokal in geschriebenen Text um.</string>
   <key>LSUIElement</key>
   <true/>
 </dict>

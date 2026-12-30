@@ -1,6 +1,6 @@
 [package]
-name = "whispr"
-description = "Lokale Spracheingabe per Tastendruck"
+name = "redewelle"
+description = "Diktieren per Tastendruck"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"

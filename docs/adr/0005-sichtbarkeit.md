@@ -5,7 +5,7 @@
 
 ## Kontext
 
-Man soll sehen, dass whispr läuft und wann es zuhört.
+Man soll sehen, dass Redewelle läuft und wann sie zuhört.
 
 ## Entscheidung
 

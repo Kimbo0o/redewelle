@@ -56,7 +56,7 @@ mod tests {
 
     #[test]
     fn saves_and_loads() {
-        let dir = std::env::temp_dir().join(format!("whispr-config-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("redewelle-config-{}", std::process::id()));
         let path = dir.join("config.json");
         let config = Config {
             hotkey: "Ctrl+F7".into(),

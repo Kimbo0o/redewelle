@@ -9,3 +9,4 @@
 | [0005](0005-sichtbarkeit.md) | Tray-Symbol und Overlay |
 | [0006](0006-mit-lizenz.md) | MIT-Lizenz, keine Signierung |
 | [0007](0007-autostart.md) | Start beim Anmelden |
+| [0008](0008-name.md) | Name Redewelle |

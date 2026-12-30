@@ -30,7 +30,7 @@ use tokio::{
 use super::{Platform, Setup, Target, hold::Hold};
 use crate::{Event, clipboard::Saved, log};
 
-const APP_ID: &str = "io.github.kimbo0o.whispr";
+const APP_ID: &str = "io.github.kimbo0o.redewelle";
 const SHORTCUTS: [(&str, Target); 2] = [
     ("zuhoeren", Target::Program),
     ("zuhoeren-terminal", Target::Terminal),
@@ -49,7 +49,7 @@ const TEXT_TYPES: [&str; 4] = [
 pub struct Portal {
     hotkey: Arc<Mutex<String>>,
     configure: mpsc::UnboundedSender<()>,
-    /// Bleibt offen, weil whispr den wiederhergestellten Inhalt selbst anbietet.
+    /// Bleibt offen, weil Redewelle den wiederhergestellten Inhalt selbst anbietet.
     clipboard: Mutex<Option<arboard::Clipboard>>,
     token_file: PathBuf,
 }
@@ -145,8 +145,8 @@ fn write_desktop_file(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::
         .join(format!("applications/{APP_ID}.desktop"));
     let program = std::env::current_exe()?;
     let content = format!(
-        "[Desktop Entry]\nType=Application\nName=whispr\nComment=Lokale Spracheingabe per Tastendruck\n\
-         Exec=\"{}\"\nIcon=whispr\nCategories=Utility;\nStartupNotify=false\nNoDisplay=true\n",
+        "[Desktop Entry]\nType=Application\nName=Redewelle\nComment=Diktieren per Tastendruck\n\
+         Exec=\"{}\"\nIcon=redewelle\nCategories=Utility;\nStartupNotify=false\nNoDisplay=true\n",
         program.display()
     );
     if fs::read_to_string(&path).is_ok_and(|old| old == content) {
@@ -250,7 +250,7 @@ struct Paster {
 
 #[derive(Default)]
 struct Shared {
-    /// Der Text, den whispr gerade in der Zwischenablage anbietet.
+    /// Der Text, den Redewelle gerade in der Zwischenablage anbietet.
     text: Mutex<String>,
     /// Jemand hat den Text gelesen.
     read: Notify,
@@ -509,11 +509,11 @@ mod tests {
     }
 
     /// Durchläuft das Einfügen ohne den Tastendruck, damit nirgends Text landet.
-    /// `WHISPR_TEST_TOKEN` zeigt auf die Token-Datei der App; ohne gültiges Token fragt GNOME.
+    /// `REDEWELLE_TEST_TOKEN` zeigt auf die Token-Datei der App; ohne gültiges Token fragt GNOME.
     #[test]
     #[ignore = "braucht GNOME und eine erteilte Erlaubnis"]
     fn clipboard_survives_the_session() {
-        let token = PathBuf::from(std::env::var("WHISPR_TEST_TOKEN").unwrap());
+        let token = PathBuf::from(std::env::var("REDEWELLE_TEST_TOKEN").unwrap());
         async_runtime::block_on(ashpd::register_host_app(AppID::try_from(APP_ID).unwrap()))
             .unwrap();
         let mut clipboard = arboard::Clipboard::new().unwrap();

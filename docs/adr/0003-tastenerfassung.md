@@ -5,7 +5,7 @@
 
 ## Kontext
 
-whispr hört zu, solange eine Taste gehalten wird. Es braucht also Drücken und Loslassen, auch ohne Fokus. Wayland erlaubt Programmen nicht, Tasten global mitzulesen.
+Redewelle hört zu, solange eine Taste gehalten wird. Es braucht also Drücken und Loslassen, auch ohne Fokus. Wayland erlaubt Programmen nicht, Tasten global mitzulesen.
 
 ## Entscheidung
 
@@ -16,7 +16,7 @@ whispr hört zu, solange eine Taste gehalten wird. Es braucht also Drücken und 
 
 ## Ergebnisse des Prototyps
 
-- Außerhalb von Flatpak verlangt das Portal eine App-ID. whispr legt dafür beim Start `~/.local/share/applications/io.github.kimbo0o.whispr.desktop` an.
+- Außerhalb von Flatpak verlangt das Portal eine App-ID. Redewelle legt dafür beim Start `~/.local/share/applications/io.github.kimbo0o.redewelle.desktop` an.
 - GNOME meldet eine gehaltene Taste etwa alle 30 ms erneut als `Activated`.
 - `Deactivated` kommt bei F6 zuverlässig. Bei Shift+F6 fehlt es, wenn Shift vor F6 losgelassen wird, weil GNOME die Kombination dann nicht mehr erkennt. Bleiben die Wiederholungen 250 ms lang aus, gilt die Taste deshalb als losgelassen.
 

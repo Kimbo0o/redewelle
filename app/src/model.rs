@@ -46,7 +46,7 @@ pub const MODELS: [Model; 3] = [
     },
 ];
 
-/// Unter Windows rechnet whispr bisher nur auf dem Prozessor, dort wäre das große zu langsam.
+/// Unter Windows rechnet Redewelle bisher nur auf dem Prozessor, dort wäre das große zu langsam.
 pub const DEFAULT_MODEL: &str = if cfg!(target_os = "windows") {
     "small"
 } else {
@@ -138,7 +138,7 @@ mod tests {
 
     #[test]
     fn keeps_only_verified_downloads() {
-        let dir = std::env::temp_dir().join(format!("whispr-model-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("redewelle-model-{}", std::process::id()));
         let path = dir.join(TEST.file);
         assert!(TEST.store(&b"abX"[..], &path, |_| ()).is_err());
         assert!(!path.exists() && !path.with_extension("part").exists());

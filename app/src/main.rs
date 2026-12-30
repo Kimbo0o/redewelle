@@ -112,7 +112,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("whispr lässt sich nicht starten")
+        .expect("Redewelle lässt sich nicht starten")
         .run(|_, event| {
             // Ohne Fenster weiterlaufen; nur „Beenden“ im Tray setzt einen Code.
             if let RunEvent::ExitRequested {
@@ -217,7 +217,7 @@ fn handle(
         Some(text) => state
             .platform
             .get()
-            .ok_or("whispr startet noch")?
+            .ok_or("Redewelle startet noch")?
             .insert(&text, target),
         None => Ok(()),
     }

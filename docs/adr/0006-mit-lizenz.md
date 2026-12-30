@@ -5,7 +5,7 @@
 
 ## Kontext
 
-whispr ist für den Eigengebrauch gedacht, das Repo liegt auf GitHub.
+Redewelle ist für den Eigengebrauch gedacht, das Repo liegt auf GitHub.
 
 ## Entscheidung
 

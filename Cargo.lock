@@ -3218,6 +3218,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "redewelle"
+version = "0.1.0"
+dependencies = [
+ "arboard",
+ "ashpd",
+ "cpal",
+ "enigo",
+ "futures-util",
+ "rubato",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-single-instance",
+ "tokio",
+ "ureq",
+ "whisper-rs",
+]
+
+[[package]]
 name = "redox_syscall"
 version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4947,29 +4970,6 @@ dependencies = [
  "cmake",
  "fs_extra",
  "semver",
-]
-
-[[package]]
-name = "whispr"
-version = "0.1.0"
-dependencies = [
- "arboard",
- "ashpd",
- "cpal",
- "enigo",
- "futures-util",
- "rubato",
- "serde",
- "serde_json",
- "sha2",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-single-instance",
- "tokio",
- "ureq",
- "whisper-rs",
 ]
 
 [[package]]
