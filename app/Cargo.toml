@@ -32,7 +32,7 @@ cpal = { version = "0.18", features = ["pulseaudio"] }
 ashpd = { version = "0.14.3", features = ["global_shortcuts", "remote_desktop", "screencast", "clipboard"] }
 futures-util = "0.3"
 tauri = { version = "2.13", features = ["linux-ksni"] }
-tokio = { version = "1.55", features = ["fs", "io-util", "macros", "sync", "time"] }
+tokio = { version = "1.55", features = ["io-util", "macros", "net", "sync", "time"] }
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 cpal = { version = "0.18", features = ["pulseaudio"] }

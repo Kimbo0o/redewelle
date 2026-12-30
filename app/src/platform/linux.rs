@@ -22,17 +22,22 @@ use futures_util::StreamExt;
 use tauri::async_runtime;
 use tokio::{
     io::AsyncWriteExt,
-    sync::{Notify, mpsc, oneshot},
+    net::unix::pipe,
+    sync::{Notify, mpsc, oneshot, watch},
     time::{sleep, timeout},
 };
 
-use super::{Platform, Setup};
+use super::{Platform, Setup, Target};
 use crate::{Event, clipboard::Saved, log};
 
 const APP_ID: &str = "io.github.kimbo0o.whispr";
-const SHORTCUT: &str = "zuhoeren";
+const SHORTCUTS: [(&str, Target); 2] = [
+    ("zuhoeren", Target::Program),
+    ("zuhoeren-terminal", Target::Terminal),
+];
 
 const KEY_CONTROL: i32 = 0xffe3;
+const KEY_SHIFT: i32 = 0xffe1;
 const KEY_V: i32 = 0x76;
 
 const TEXT_TYPES: [&str; 4] = [
@@ -83,22 +88,19 @@ impl Platform for Portal {
         portal
     }
 
-    fn insert(&self, text: &str) -> Result<(), String> {
+    fn insert(&self, text: &str, target: Target) -> Result<(), String> {
         let mut clipboard = self.clipboard.lock().unwrap();
         let saved = clipboard.as_mut().map(Saved::take);
         // GNOME zeigt die Fernsteuerung in der Kopfleiste an, solange die Sitzung offen ist.
         // Daher gibt es sie nur für die Dauer des Einfügens.
         let paster = async_runtime::block_on(Paster::open(&self.token_file))
             .map_err(|e| format!("Einfügen nicht erlaubt: {e}"))?;
-        let pasted = async_runtime::block_on(paster.paste(text));
+        let pasted = async_runtime::block_on(async {
+            paster.offer(text).await?;
+            paster.press_paste(target).await
+        });
         if let (Some(clipboard), Some(saved)) = (clipboard.as_mut(), saved) {
-            log(&format!(
-                "Zwischenablage wiederherstellen: {}",
-                saved.kind()
-            ));
-            if let Err(e) = saved.restore(clipboard) {
-                log(&format!("Zwischenablage nicht wiederhergestellt: {e}"));
-            }
+            paster.restore(clipboard, saved);
         }
         pasted.map_err(|e| format!("Einfügen fehlgeschlagen: {e}"))
     }
@@ -157,33 +159,50 @@ async fn listen(
     let session = portal.create_session(Default::default()).await?;
 
     let show = |shortcuts: &[Shortcut]| {
-        if let Some(s) = shortcuts.iter().find(|s| s.id() == SHORTCUT) {
-            log(&format!("Taste laut System: {}", s.trigger_description()));
-            *hotkey.lock().unwrap() = s.trigger_description().to_owned();
-        }
+        let key = |id| {
+            let shortcut = shortcuts.iter().find(|s| s.id() == id)?;
+            let text = shortcut.trigger_description();
+            Some(text.strip_prefix("Press ").unwrap_or(text).to_owned())
+        };
+        let [program, terminal] = SHORTCUTS.map(|(id, _)| key(id).unwrap_or_default());
+        log(&format!(
+            "Tasten laut System: {program:?}, Terminal {terminal:?}"
+        ));
+        *hotkey.lock().unwrap() = if terminal.is_empty() {
+            program
+        } else {
+            format!("{program}, im Terminal {terminal}")
+        };
     };
-    let wanted = NewShortcut::new(SHORTCUT, "Gedrückt halten und sprechen")
-        .preferred_trigger(setup.hotkey.as_str());
+    let wanted = SHORTCUTS.map(|(id, target)| match target {
+        Target::Program => NewShortcut::new(id, "Gedrückt halten und sprechen")
+            .preferred_trigger(setup.hotkey.as_str()),
+        Target::Terminal => NewShortcut::new(id, "Gedrückt halten und ins Terminal sprechen")
+            .preferred_trigger(format!("SHIFT+{}", setup.hotkey).as_str()),
+    });
     let bound = portal
-        .bind_shortcuts(&session, &[wanted], None, Default::default())
+        .bind_shortcuts(&session, &wanted, None, Default::default())
         .await?
         .response()?;
     show(bound.shortcuts());
 
-    let mut held = false;
+    let mut held = None;
     loop {
         tokio::select! {
             // GNOME meldet eine gehaltene Taste alle 30 ms erneut.
-            Some(_) = pressed.next() => if !held {
-                held = true;
-                log("Taste gedrückt");
-                let _ = setup.events.send(Event::Pressed);
+            Some(e) = pressed.next() => if held.is_none() {
+                let id = e.shortcut_id();
+                if let Some(&(id, target)) = SHORTCUTS.iter().find(|(known, _)| *known == id) {
+                    held = Some(id);
+                    log(&format!("Taste gedrückt: {target:?}"));
+                    let _ = setup.events.send(Event::Pressed(target));
+                }
             },
-            Some(_) = released.next() => {
-                held = false;
+            Some(e) = released.next() => if held == Some(e.shortcut_id()) {
+                held = None;
                 log("Taste losgelassen");
                 let _ = setup.events.send(Event::Released);
-            }
+            },
             Some(e) = changed.next() => show(e.shortcuts()),
             Some(()) = configure.recv() => {
                 if let Err(e) = portal.configure_shortcuts(&session, None, Default::default()).await {
@@ -210,6 +229,8 @@ struct Shared {
     text: Mutex<String>,
     /// Jemand hat den Text gelesen.
     read: Notify,
+    /// Gehört die Zwischenablage gerade dieser Sitzung?
+    owned: watch::Sender<bool>,
 }
 
 impl Shared {
@@ -296,25 +317,36 @@ impl Paster {
         let shared = Arc::clone(&self.shared);
         let (ready, subscribed) = oneshot::channel();
         self.tasks.push(async_runtime::spawn(async move {
-            let mut transfers = match clipboard
-                .receive_selection_transfer::<RemoteDesktop>()
-                .await
-            {
-                Ok(transfers) => pin!(transfers),
+            let streams = tokio::try_join!(
+                clipboard.receive_selection_owner_changed::<RemoteDesktop>(),
+                clipboard.receive_selection_transfer::<RemoteDesktop>(),
+            );
+            let (owners, transfers) = match streams {
+                Ok(streams) => streams,
                 Err(e) => {
                     let _ = ready.send(Err(e));
                     return;
                 }
             };
             let _ = ready.send(Ok(()));
-            while let Some((_, _, serial)) = transfers.next().await {
-                shared.transfer(&clipboard, &session, serial).await;
+            let (mut owners, mut transfers) = (pin!(owners), pin!(transfers));
+            loop {
+                tokio::select! {
+                    Some((_, change)) = owners.next() => {
+                        let owned = change.session_is_owner().unwrap_or(false);
+                        shared.owned.send_replace(owned);
+                    }
+                    Some((_, _, serial)) = transfers.next() => {
+                        shared.transfer(&clipboard, &session, serial).await;
+                    }
+                    else => return,
+                }
             }
         }));
         subscribed.await.unwrap_or(Ok(()))
     }
 
-    async fn paste(&self, text: &str) -> ashpd::Result<()> {
+    async fn offer(&self, text: &str) -> ashpd::Result<()> {
         *self.shared.text.lock().unwrap() = text.to_owned();
         self.clipboard
             .set_selection(
@@ -323,24 +355,68 @@ impl Paster {
             )
             .await?;
         // GNOME legt sofort selbst eine Kopie an. Erst der nächste Zugriff ist das Zielprogramm.
+        let owned = self.wait_for_owner(true).await;
         let copied = self.wait_for_read(Duration::from_millis(100)).await;
+        if !owned || !copied {
+            log(&format!(
+                "Angebot übernommen: {owned}, Kopie durch GNOME: {copied}"
+            ));
+        }
+        Ok(())
+    }
 
-        self.key(KEY_CONTROL, KeyState::Pressed).await?;
-        let pressed = self.key(KEY_V, KeyState::Pressed).await;
-        // Auch nach einem Fehler loslassen, sonst bleibt die Taste hängen.
-        let released = self.key(KEY_V, KeyState::Released).await;
-        self.key(KEY_CONTROL, KeyState::Released).await?;
-        pressed.and(released)?;
+    async fn press_paste(&self, target: Target) -> ashpd::Result<()> {
+        let keys: &[i32] = match target {
+            Target::Program => &[KEY_CONTROL, KEY_V],
+            Target::Terminal => &[KEY_CONTROL, KEY_SHIFT, KEY_V],
+        };
+        let mut result = Ok(());
+        for &key in keys {
+            result = result.and(self.key(key, KeyState::Pressed).await);
+        }
+        // Auch nach einem Fehler alle loslassen, sonst bleibt eine Taste hängen.
+        for &key in keys.iter().rev() {
+            result = result.and(self.key(key, KeyState::Released).await);
+        }
+        result?;
 
         let start = Instant::now();
         let read = self.wait_for_read(Duration::from_secs(1)).await;
         log(&format!(
-            "Kopie durch GNOME: {copied}, vom Zielprogramm gelesen: {read} nach {:?}",
+            "Vom Zielprogramm gelesen: {read} nach {:?}",
             start.elapsed()
         ));
         // Manche Programme lesen mehrfach.
         sleep(Duration::from_millis(150)).await;
         Ok(())
+    }
+
+    /// Stellt den alten Inhalt wieder her, solange die Sitzung noch offen ist.
+    ///
+    /// Erst wenn GNOME den Wechsel gemeldet hat, darf die Sitzung enden. Sonst gilt die
+    /// Zwischenablage als verwaist, und GNOME füllt sie mit seiner Kopie des diktierten Textes.
+    fn restore(&self, clipboard: &mut arboard::Clipboard, saved: Saved) {
+        let kind = saved.kind();
+        if matches!(saved, Saved::Nothing) {
+            log("Zwischenablage war leer oder nicht sicherbar");
+            return;
+        }
+        if let Err(e) = saved.restore(clipboard) {
+            log(&format!("Zwischenablage nicht wiederhergestellt: {e}"));
+            return;
+        }
+        let taken = async_runtime::block_on(self.wait_for_owner(false));
+        log(&format!(
+            "Zwischenablage wiederhergestellt ({kind}): {taken}"
+        ));
+    }
+
+    async fn wait_for_owner(&self, own: bool) -> bool {
+        let mut owned = self.shared.owned.subscribe();
+        let change = owned.wait_for(|owned| *owned == own);
+        timeout(Duration::from_millis(500), change)
+            .await
+            .is_ok_and(|changed| changed.is_ok())
     }
 
     async fn wait_for_read(&self, limit: Duration) -> bool {
@@ -361,9 +437,9 @@ async fn write_selection(
     data: &[u8],
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let fd = clipboard.selection_write(session, serial).await?;
-    let mut file = tokio::fs::File::from_std(std::os::fd::OwnedFd::from(fd).into());
-    file.write_all(data).await?;
-    file.flush().await?;
+    pipe::Sender::from_owned_fd(fd.into())?
+        .write_all(data)
+        .await?;
     Ok(())
 }
 
@@ -381,4 +457,82 @@ fn save_private(path: &Path, content: &str) -> std::io::Result<()> {
         .open(path)?;
     file.set_permissions(fs::Permissions::from_mode(0o600))?;
     file.write_all(content.as_bytes())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ROUNDS: usize = 24;
+
+    impl Paster {
+        async fn read(&self, mime: &str) -> Result<String, String> {
+            let fd = self
+                .clipboard
+                .selection_read(&self.session, mime)
+                .await
+                .map_err(|e| e.to_string())?;
+            let mut file = pipe::Receiver::from_owned_fd(fd.into()).unwrap();
+            let mut text = String::new();
+            let read = tokio::io::AsyncReadExt::read_to_string(&mut file, &mut text);
+            timeout(Duration::from_secs(1), read)
+                .await
+                .map_err(|_| "Zeitüberschreitung")?
+                .map_err(|e| e.to_string())?;
+            Ok(text)
+        }
+    }
+
+    /// Durchläuft das Einfügen ohne den Tastendruck, damit nirgends Text landet.
+    /// `WHISPR_TEST_TOKEN` zeigt auf die Token-Datei der App; ohne gültiges Token fragt GNOME.
+    #[test]
+    #[ignore = "braucht GNOME und eine erteilte Erlaubnis"]
+    fn clipboard_survives_the_session() {
+        let token = PathBuf::from(std::env::var("WHISPR_TEST_TOKEN").unwrap());
+        async_runtime::block_on(ashpd::register_host_app(AppID::try_from(APP_ID).unwrap()))
+            .unwrap();
+        let mut clipboard = arboard::Clipboard::new().unwrap();
+        let original = Saved::take(&mut clipboard);
+        println!("Bisheriger Inhalt: {}", original.kind());
+        assert!(!matches!(original, Saved::Nothing), "nicht sicherbar");
+
+        let mut results = Vec::new();
+        for round in 0..ROUNDS {
+            let before = format!("vorher {round} ") + &"Grüße ".repeat(round % 3 * 20_000);
+            if round % 2 == 0 {
+                // Wie von einem anderen Programm kopiert: GNOME übernimmt den Text der Sitzung.
+                async_runtime::block_on(async {
+                    let other = Paster::open(&token).await.unwrap();
+                    other.offer(&before).await.unwrap();
+                    sleep(Duration::from_millis(50)).await;
+                });
+            } else {
+                let html = format!("<b>{before}</b>");
+                clipboard.set().html(html, Some(before.clone())).unwrap();
+            }
+            std::thread::sleep(Duration::from_millis(150));
+            let saved = Saved::take(&mut clipboard);
+            let paster = async_runtime::block_on(Paster::open(&token)).unwrap();
+            async_runtime::block_on(paster.offer("diktiert")).unwrap();
+            paster.restore(&mut clipboard, saved);
+            drop(paster);
+            std::thread::sleep(Duration::from_millis(300));
+            // Über das Portal lesen: Das ist die Sicht der Wayland-Programme.
+            let seen = async_runtime::block_on(async {
+                let reader = Paster::open(&token).await.unwrap();
+                reader.read("text/plain;charset=utf-8").await
+            });
+            let shown = seen
+                .as_ref()
+                .map(|t| t.chars().take(12).collect::<String>());
+            println!(
+                "Runde {round}: {shown:?}, stimmt: {}",
+                seen.as_ref() == Ok(&before)
+            );
+            results.push(seen.is_ok_and(|text| text == before));
+        }
+        original.restore(&mut clipboard).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+        assert_eq!(results, [true; ROUNDS]);
+    }
 }

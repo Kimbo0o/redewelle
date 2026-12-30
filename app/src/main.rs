@@ -18,12 +18,12 @@ use std::{
 use tauri::{AppHandle, Manager, RunEvent};
 
 use config::Config;
-use platform::{Current, Platform, Setup};
+use platform::{Current, Platform, Setup, Target};
 use transcribe::Transcriber;
 use ui::Status;
 
 pub enum Event {
-    Pressed,
+    Pressed(Target),
     Released,
     Failed(String),
 }
@@ -31,7 +31,7 @@ pub enum Event {
 enum Job {
     /// Modell bereitstellen, bevor zum ersten Mal gesprochen wird.
     Prepare,
-    Transcribe(Vec<f32>),
+    Transcribe(Vec<f32>, Target),
 }
 
 pub struct State {
@@ -121,8 +121,8 @@ fn record(app: &AppHandle, events: &mpsc::Receiver<Event>, jobs: &mpsc::Sender<J
     for event in events {
         match event {
             // Tastenwiederholung darf die laufende Aufnahme nicht neu starten.
-            Event::Pressed if recording.is_some() => {}
-            Event::Pressed => {
+            Event::Pressed(_) if recording.is_some() => {}
+            Event::Pressed(target) => {
                 let microphone = app
                     .state::<State>()
                     .config
@@ -134,20 +134,20 @@ fn record(app: &AppHandle, events: &mpsc::Receiver<Event>, jobs: &mpsc::Sender<J
                 match audio::Recording::start(microphone.as_deref()) {
                     Ok(started) => {
                         log(&format!("Aufnahme läuft nach {:?}", start.elapsed()));
-                        recording = Some(started);
+                        recording = Some((started, target));
                         ui::show(app, Status::Listening);
                     }
                     Err(e) => ui::show(app, Status::Failed(e)),
                 }
             }
             Event::Released => {
-                let Some(finished) = recording.take() else {
+                let Some((finished, target)) = recording.take() else {
                     continue;
                 };
                 ui::show(app, Status::Working);
                 match finished.finish() {
                     Ok(samples) => {
-                        let _ = jobs.send(Job::Transcribe(samples));
+                        let _ = jobs.send(Job::Transcribe(samples, target));
                     }
                     Err(e) => ui::show(app, Status::Failed(e)),
                 }
@@ -184,7 +184,7 @@ fn handle(app: &AppHandle, transcriber: &mut Option<Transcriber>, job: Job) -> R
             loaded
         }
     };
-    let Job::Transcribe(samples) = job else {
+    let Job::Transcribe(samples, target) = job else {
         return Ok(());
     };
     let seconds = samples.len() as f32 / audio::WHISPER_RATE as f32;
@@ -200,7 +200,7 @@ fn handle(app: &AppHandle, transcriber: &mut Option<Transcriber>, job: Job) -> R
             .platform
             .get()
             .ok_or("whispr startet noch")?
-            .insert(&text),
+            .insert(&text, target),
         None => Ok(()),
     }
 }

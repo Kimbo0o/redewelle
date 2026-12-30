@@ -11,7 +11,7 @@ use enigo::{Direction, Enigo, Key, Keyboard, Settings};
 use tauri::AppHandle;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
-use super::{Platform, Setup};
+use super::{Platform, Setup, Target};
 use crate::{Event, clipboard::Saved, log};
 
 /// So lange darf das Zielprogramm brauchen, um die Zwischenablage zu lesen.
@@ -30,7 +30,7 @@ impl Desktop {
             .global_shortcut()
             .on_shortcut(hotkey, move |_, _, event| {
                 let _ = events.send(match event.state() {
-                    ShortcutState::Pressed => Event::Pressed,
+                    ShortcutState::Pressed => Event::Pressed(Target::Program),
                     ShortcutState::Released => Event::Released,
                 });
             })
@@ -53,7 +53,7 @@ impl Platform for Desktop {
         desktop
     }
 
-    fn insert(&self, text: &str) -> Result<(), String> {
+    fn insert(&self, text: &str, _: Target) -> Result<(), String> {
         let text = text.to_owned();
         let (done, result) = mpsc::channel();
         // macOS erlaubt die Abfrage der Tastaturbelegung nur im Hauptthread.

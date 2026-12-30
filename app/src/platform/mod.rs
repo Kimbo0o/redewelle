@@ -16,6 +16,14 @@ mod desktop;
 #[cfg(not(target_os = "linux"))]
 pub use desktop::Desktop as Current;
 
+/// Wohin der Text soll. Terminals fügen nur mit Strg+Umschalt+V ein.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Target {
+    Program,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Terminal,
+}
+
 pub struct Setup {
     pub app: AppHandle,
     pub hotkey: String,
@@ -33,7 +41,7 @@ pub trait Platform: Sized + Send + Sync + 'static {
     fn start(setup: Setup) -> Self;
 
     /// Fügt den Text im aktiven Programm ein und wartet, bis das erledigt ist.
-    fn insert(&self, text: &str) -> Result<(), String>;
+    fn insert(&self, text: &str, target: Target) -> Result<(), String>;
 
     /// Setzt die Taste oder öffnet den Systemdialog dafür.
     fn change_hotkey(&self, hotkey: &str) -> Result<(), String>;
