@@ -80,19 +80,15 @@ impl Platform for Portal {
             {
                 log(&format!("Einfügen noch nicht erlaubt: {e}"));
             }
-            // Direkt nach dem Anmelden ist das Portal womöglich noch nicht bereit.
-            for attempt in 1.. {
-                let Err(e) = listen(&setup, &hotkey, &mut requests).await else {
-                    return;
-                };
-                log(&format!("Tastenerfassung, Versuch {attempt}: {e}"));
-                let refused = matches!(e, ashpd::Error::Response(_));
-                if refused || attempt == 5 {
-                    let message = format!("Taste nicht verfügbar: {e}");
-                    let _ = setup.events.send(Event::Failed(message));
+            loop {
+                let error = keep_listening(&setup, &hotkey, &mut requests).await;
+                hotkey.lock().unwrap().clear();
+                let message = format!("Taste nicht verfügbar: {error}");
+                let _ = setup.events.send(Event::Failed(message));
+                // Der Knopf in den Einstellungen startet einen neuen Anlauf.
+                if requests.recv().await.is_none() {
                     return;
                 }
-                sleep(Duration::from_secs(3)).await;
             }
         });
         portal
@@ -157,6 +153,59 @@ fn write_desktop_file(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::
     Ok(())
 }
 
+/// Erfasst die Taste, bis es endgültig scheitert, und liefert dann den Grund.
+async fn keep_listening(
+    setup: &Setup,
+    hotkey: &Mutex<String>,
+    configure: &mut mpsc::UnboundedReceiver<()>,
+) -> String {
+    let mut attempt = 0;
+    loop {
+        let start = Instant::now();
+        let result = tokio::select! {
+            result = listen(setup, hotkey, configure) => result,
+            () = portal_gone() => Ok(()),
+        };
+        // Das Loslassen meldet jetzt niemand mehr, eine laufende Aufnahme endet daher hier.
+        let _ = setup.events.send(Event::Released);
+        // Lief es eine Weile, war es keiner der Fehlversuche in Folge.
+        attempt = if start.elapsed() > Duration::from_secs(60) {
+            1
+        } else {
+            attempt + 1
+        };
+        let error = match &result {
+            Ok(()) => "Verbindung zum Portal verloren".into(),
+            Err(e) => e.to_string(),
+        };
+        log(&format!("Tastenerfassung, Versuch {attempt}: {error}"));
+        if attempt >= 5 || matches!(result, Err(ashpd::Error::Response(_))) {
+            return error;
+        }
+        // Direkt nach dem Anmelden ist das Portal womöglich noch nicht bereit.
+        sleep(Duration::from_secs(3)).await;
+        if result.is_ok() {
+            // Ein neu gestartetes Portal kennt die App-ID nicht mehr.
+            register(&setup.app).await;
+        }
+    }
+}
+
+/// Wartet, bis das Portal beendet wird, zum Beispiel durch ein Update oder einen Absturz.
+async fn portal_gone() {
+    if let Ok(portal) = GlobalShortcuts::new().await
+        && let Ok(mut owners) = portal.receive_owner_changed().await
+    {
+        while let Some(owner) = owners.next().await {
+            if owner.is_none() {
+                return;
+            }
+        }
+    }
+    std::future::pending().await
+}
+
+/// Meldet Drücken und Loslassen. `Ok`, wenn die Sitzung oder das Portal endet.
 async fn listen(
     setup: &Setup,
     hotkey: &Mutex<String>,
@@ -167,6 +216,7 @@ async fn listen(
     let mut released = portal.receive_deactivated().await?;
     let mut changed = portal.receive_shortcuts_changed().await?;
     let session = portal.create_session(Default::default()).await?;
+    let mut closed = pin!(session.receive_closed().await?);
 
     let show = |shortcuts: &[Shortcut]| {
         let key = |id| {
@@ -234,6 +284,7 @@ async fn listen(
                     let _ = setup.events.send(Event::Failed(format!("Tastendialog: {e}")));
                 }
             }
+            Some(_) = closed.next() => return Ok(()),
             else => return Ok(()),
         }
     }
@@ -422,10 +473,6 @@ impl Paster {
     /// Zwischenablage als verwaist, und GNOME füllt sie mit seiner Kopie des diktierten Textes.
     fn restore(&self, clipboard: &mut arboard::Clipboard, saved: Saved) {
         let kind = saved.kind();
-        if matches!(saved, Saved::Nothing) {
-            log("Zwischenablage war leer oder nicht sicherbar");
-            return;
-        }
         if let Err(e) = saved.restore(clipboard) {
             log(&format!("Zwischenablage nicht wiederhergestellt: {e}"));
             return;
@@ -490,6 +537,12 @@ mod tests {
 
     const ROUNDS: usize = 24;
 
+    #[test]
+    fn app_id_matches_the_bundle() {
+        let bundle = include_str!("../../tauri.conf.json");
+        assert!(bundle.contains(&format!("\"identifier\": \"{APP_ID}\"")));
+    }
+
     impl Paster {
         async fn read(&self, mime: &str) -> Result<String, String> {
             let fd = self
@@ -536,7 +589,12 @@ mod tests {
                 clipboard.set().html(html, Some(before.clone())).unwrap();
             }
             std::thread::sleep(Duration::from_millis(150));
-            let saved = Saved::take(&mut clipboard);
+            // Leer oder nicht sicherbar: Danach darf der diktierte Text nicht stehen bleiben.
+            let (saved, before) = if round % 6 == 5 {
+                (Saved::Nothing, String::new())
+            } else {
+                (Saved::take(&mut clipboard), before)
+            };
             let paster = async_runtime::block_on(Paster::open(&token)).unwrap();
             async_runtime::block_on(paster.offer("diktiert")).unwrap();
             paster.restore(&mut clipboard, saved);

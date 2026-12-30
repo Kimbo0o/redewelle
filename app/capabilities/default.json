@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Fenster dürfen nur Ereignisse empfangen und die eigenen Befehle aufrufen",
   "windows": ["settings", "overlay"],
-  "permissions": ["core:event:default"]
+  "permissions": ["core:event:allow-listen"]
 }

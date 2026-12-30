@@ -36,7 +36,7 @@ impl Transcriber {
 
     /// Schneidet Stille vorn und hinten ab. `None`, wenn niemand spricht: Whisper erfindet
     /// für Stille und Rauschen sonst Text, gern aus dem Start-Prompt.
-    fn speech(&mut self, samples: &[f32]) -> Result<Option<Vec<f32>>, String> {
+    fn trim_silence(&mut self, samples: &[f32]) -> Result<Option<Vec<f32>>, String> {
         let segments = self
             .speech
             .segments_from_samples(WhisperVadParams::default(), samples)
@@ -58,7 +58,7 @@ impl Transcriber {
         if samples.len() < MIN_SAMPLES {
             return Ok(None);
         }
-        let Some(mut samples) = self.speech(samples)? else {
+        let Some(mut samples) = self.trim_silence(samples)? else {
             return Ok(None);
         };
         // whisper.cpp verweigert Aufnahmen unter einer Sekunde.
@@ -148,7 +148,7 @@ mod tests {
 
         // Pausen davor und danach fallen weg, ohne etwas vom Satz abzuschneiden.
         let padded = [noise(3, 0.005), speech.clone(), noise(5, 0.005)].concat();
-        let cut = transcriber.speech(&padded).unwrap().unwrap();
+        let cut = transcriber.trim_silence(&padded).unwrap().unwrap();
         let seconds = |samples: &[f32]| samples.len() as f32 / WHISPER_RATE as f32;
         println!("{:.2} s auf {:.2} s", seconds(&padded), seconds(&cut));
         assert!((seconds(&cut) - seconds(&speech)).abs() < 0.6);

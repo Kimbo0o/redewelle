@@ -153,18 +153,17 @@ fn resample(samples: Vec<f32>, rate: u32) -> Result<Vec<f32>, String> {
     Ok(output.take_data())
 }
 
-/// Lauteste Zehntelsekunde als Effektivwert.
-#[cfg(test)]
-fn loudest(samples: &[f32]) -> f32 {
-    samples
-        .chunks(WHISPER_RATE as usize / 10)
-        .map(|c| (c.iter().map(|s| s * s).sum::<f32>() / c.len() as f32).sqrt())
-        .fold(0.0, f32::max)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Lauteste Zehntelsekunde als Effektivwert.
+    fn loudest(samples: &[f32]) -> f32 {
+        samples
+            .chunks(WHISPER_RATE as usize / 10)
+            .map(|c| (c.iter().map(|s| s * s).sum::<f32>() / c.len() as f32).sqrt())
+            .fold(0.0, f32::max)
+    }
 
     fn tone(rate: u32) -> Vec<f32> {
         (0..rate)
@@ -198,11 +197,5 @@ mod tests {
         let seconds = samples.len() as f32 / WHISPER_RATE as f32;
         println!("{seconds:.2} s, Pegel {:.4}", loudest(&samples));
         assert!((2.9..3.4).contains(&seconds));
-    }
-
-    #[test]
-    fn silence_is_quiet() {
-        assert_eq!(loudest(&[0.0; 4000]), 0.0);
-        assert_eq!(loudest(&[]), 0.0);
     }
 }

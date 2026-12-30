@@ -4,9 +4,13 @@ use std::{
     fs::{self, File},
     io::{Read, Write},
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use sha2::{Digest, Sha256};
+
+/// So lange darf beim Download nichts ankommen. Sonst hinge bei totem Netz jedes weitere Diktat.
+const STALL: Duration = Duration::from_secs(30);
 
 pub struct Model {
     pub id: &'static str,
@@ -53,9 +57,12 @@ pub const DEFAULT_MODEL: &str = if cfg!(target_os = "windows") {
     "large-v3-turbo"
 };
 
-/// Eine unbekannte Kennung ergibt das genaueste Modell.
+/// Eine unbekannte Kennung ergibt das Standardmodell.
 pub fn find(id: &str) -> &'static Model {
-    MODELS.iter().find(|m| m.id == id).unwrap_or(&MODELS[0])
+    let by_id = |id| MODELS.iter().find(|m| m.id == id);
+    by_id(id)
+        .or_else(|| by_id(DEFAULT_MODEL))
+        .expect("Standardmodell steht in der Liste")
 }
 
 /// Silero VAD, erkennt, ob überhaupt gesprochen wird.
@@ -75,10 +82,9 @@ impl Model {
         if fs::metadata(&path).is_ok_and(|m| m.len() == self.size) {
             return Ok(path);
         }
-        let response = ureq::get(self.url)
-            .call()
-            .map_err(|e| format!("Modell-Download fehlgeschlagen: {e}"))?;
-        self.store(response.into_body().into_reader(), &path, progress)?;
+        let source =
+            fetch(self.url, STALL).map_err(|e| format!("Modell-Download fehlgeschlagen: {e}"))?;
+        self.store(source, &path, progress)?;
         Ok(path)
     }
 
@@ -117,6 +123,18 @@ impl Model {
     }
 }
 
+/// Bricht ab, wenn der Server `stall` lang nichts schickt, egal wie lange der Download dauert.
+fn fetch(url: &str, stall: Duration) -> Result<impl Read, ureq::Error> {
+    let response = ureq::get(url)
+        .config()
+        .timeout_resolve(Some(stall))
+        .timeout_connect(Some(stall))
+        .timeout_per_read(Some(stall))
+        .build()
+        .call()?;
+    Ok(response.into_body().into_reader())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,7 +151,26 @@ mod tests {
     #[test]
     fn default_model_exists() {
         assert_eq!(find(DEFAULT_MODEL).id, DEFAULT_MODEL);
-        assert_eq!(find("gibt es nicht").id, MODELS[0].id);
+        assert_eq!(find("gibt es nicht").id, DEFAULT_MODEL);
+    }
+
+    #[test]
+    fn gives_up_when_the_download_stalls() {
+        let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", server.local_addr().unwrap());
+        let (done, wait) = std::sync::mpsc::channel::<()>();
+        std::thread::spawn(move || {
+            let (mut client, _) = server.accept().unwrap();
+            let _ = client.read(&mut [0; 4096]);
+            let _ = client.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\na");
+            // Verbindung offen halten, ohne den Rest zu schicken.
+            let _ = wait.recv();
+        });
+        let start = std::time::Instant::now();
+        let mut source = fetch(&url, Duration::from_millis(200)).unwrap();
+        assert!(source.read_to_end(&mut Vec::new()).is_err());
+        assert!(start.elapsed() < Duration::from_secs(5));
+        drop(done);
     }
 
     #[test]

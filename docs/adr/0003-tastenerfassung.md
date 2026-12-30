@@ -13,6 +13,7 @@ Redewelle hört zu, solange eine Taste gehalten wird. Es braucht also Drücken u
 - Linux: Portal `org.freedesktop.portal.GlobalShortcuts` mit den Signalen `Activated` und `Deactivated`. Das Programm meldet sich vorher über `org.freedesktop.host.portal.Registry` mit seiner App-ID an.
 - macOS und Windows: `tauri-plugin-global-shortcut`.
 - Linux: Shift+F6 ist eine zweite Taste für Terminals (siehe [0004](0004-einfuegen.md)).
+- Linux: Endet das Portal, verbindet sich Redewelle neu und beendet dabei eine laufende Aufnahme. Nach fünf Fehlversuchen oder einer Ablehnung startet der Tastenknopf in den Einstellungen einen neuen Anlauf.
 
 ## Ergebnisse des Prototyps
 

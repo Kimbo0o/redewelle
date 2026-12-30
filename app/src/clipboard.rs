@@ -41,7 +41,10 @@ impl Saved {
             Self::Html { html, text } => clipboard.set().html(html, Some(text)),
             Self::Text(text) => clipboard.set_text(text),
             Self::Image(image) => clipboard.set_image(image),
-            Self::Nothing => Ok(()),
+            // Mit leerem Text gehört die Zwischenablage wieder diesem Programm. Ohne Besitzer
+            // füllt GNOME sie mit seiner Kopie des diktierten Textes (ADR 0004).
+            Self::Nothing if cfg!(target_os = "linux") => clipboard.set_text(""),
+            Self::Nothing => clipboard.clear(),
         }
     }
 

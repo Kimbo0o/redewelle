@@ -19,7 +19,7 @@ Der erkannte Text soll an der Cursorposition des aktiven Programms erscheinen, o
 ## Folgen
 
 - Unter GNOME erscheint beim ersten Start ein Dialog zur Fernsteuerung. Danach öffnet sich die Sitzung ohne Rückfrage in rund 20 ms, auch nach einem Neustart des Rechners.
-- Gesichert werden Text, formatierter Text, Bilder und Dateilisten. Programmeigene Formate gehen beim Diktieren verloren.
+- Gesichert werden Text, formatierter Text, Bilder und Dateilisten. Programmeigene Formate gehen beim Diktieren verloren. War die Zwischenablage leer oder ihr Inhalt nicht sicherbar, ist sie danach leer.
 - XWayland muss vorhanden sein. Fehlt es, bleibt der diktierte Text in der Zwischenablage.
 
 ## Verworfen

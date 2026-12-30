@@ -34,7 +34,6 @@ whisper-rs = { version = "0.16", features = ["vulkan"] }
 tokio = { version = "1.55", features = ["io-util", "macros", "net", "sync", "time"] }
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
-cpal = { version = "0.18", features = ["pulseaudio"] }
 enigo = "0.6"
 tauri-plugin-global-shortcut = "2.4"
 

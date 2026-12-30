@@ -42,6 +42,21 @@ pub struct State {
     jobs: mpsc::Sender<Job>,
 }
 
+impl State {
+    /// Kopie der Einstellungen, damit niemand die Sperre länger als nötig hält.
+    fn config(&self) -> Config {
+        self.config.lock().unwrap().clone()
+    }
+
+    fn update_config(&self, change: impl FnOnce(&mut Config)) -> Result<(), String> {
+        let mut config = self.config.lock().unwrap();
+        change(&mut config);
+        config
+            .save(&self.config_path)
+            .map_err(|e| format!("Einstellungen nicht gespeichert: {e}"))
+    }
+}
+
 /// Meldungen mit Zeitstempel. Erkannter Text gehört hier nicht hinein.
 pub fn log(message: &str) {
     static START: OnceLock<Instant> = OnceLock::new();
@@ -132,13 +147,7 @@ fn record(app: &AppHandle, events: &mpsc::Receiver<Event>, jobs: &mpsc::Sender<J
             // Tastenwiederholung darf die laufende Aufnahme nicht neu starten.
             Event::Pressed(_) if recording.is_some() => {}
             Event::Pressed(target) => {
-                let microphone = app
-                    .state::<State>()
-                    .config
-                    .lock()
-                    .unwrap()
-                    .microphone
-                    .clone();
+                let microphone = app.state::<State>().config().microphone;
                 let start = Instant::now();
                 match audio::Recording::start(microphone.as_deref()) {
                     Ok(started) => {
@@ -170,18 +179,19 @@ fn record(app: &AppHandle, events: &mpsc::Receiver<Event>, jobs: &mpsc::Sender<J
 fn work(app: &AppHandle, jobs: &mpsc::Receiver<Job>) {
     let mut loaded = None;
     for job in jobs {
-        let result = handle(app, &mut loaded, job);
+        let result = process(app, &mut loaded, job);
         ui::finish(app, result);
     }
 }
 
-fn handle(
+/// Stellt das Modell bereit, wandelt die Aufnahme um und fügt den Text ein.
+fn process(
     app: &AppHandle,
     loaded: &mut Option<(&'static str, Transcriber)>,
     job: Job,
 ) -> Result<(), String> {
     let state = app.state::<State>();
-    let model = model::find(&state.config.lock().unwrap().model);
+    let model = model::find(&state.config().model);
     // Nach einem gescheiterten Download versucht es der nächste Tastendruck erneut.
     let transcriber = match loaded {
         Some((id, ready)) if *id == model.id => ready,
@@ -192,7 +202,7 @@ fn handle(
             let path = model.ensure(&models, |done| {
                 let percent = done * 100 / model.size;
                 if shown.replace(percent) != Some(percent) {
-                    ui::show(app, Status::Downloading(percent));
+                    ui::show_download(app, percent);
                 }
             })?;
             // Das alte Modell zuerst freigeben, damit nie zwei im Speicher liegen.

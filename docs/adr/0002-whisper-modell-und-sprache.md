@@ -13,6 +13,7 @@ Gesprochen wird Deutsch mit englischen Programmierbegriffen. Die Umwandlung läu
 - Gerechnet wird auf der Grafikkarte: unter Linux über Vulkan, unter macOS über Metal. Fehlt eine, rechnet der Prozessor.
 - Unter Windows rechnet vorerst nur der Prozessor, dort ist `small` der Standard.
 - Download beim ersten Start von Hugging Face, Prüfung gegen eine im Code hinterlegte SHA-256-Summe, danach offline.
+- Kommt beim Download 30 Sekunden lang nichts an, bricht er ab. Der nächste Tastendruck versucht es erneut.
 - Sprache fest auf Deutsch. Ein Start-Prompt mit typischen Begriffen („Pull Request“, „Commit“, „Branch“) lenkt die Schreibweise.
 - Die Modelle sind im Code als Datensätze (Name, Adresse, Größe, Prüfsumme) beschrieben und damit austauschbar.
 - Vor Whisper prüft Silero VAD (0,9 MB, MIT-Lizenz, über whisper.cpp), ob gesprochen wird, und schneidet Stille vorn und hinten ab. Es wird wie das Whisper-Modell beim ersten Start geladen und geprüft.

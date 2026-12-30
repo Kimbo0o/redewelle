@@ -67,12 +67,16 @@ impl Platform for Desktop {
 
     fn change_hotkey(&self, hotkey: &str) -> Result<(), String> {
         let mut current = self.hotkey.lock().unwrap();
-        if *current == hotkey {
+        // War die Taste beim Start anderweitig belegt, ist sie zwar eingestellt, wirkt aber nicht.
+        let active = self.app.global_shortcut().is_registered(current.as_str());
+        if active && *current == hotkey {
             return Ok(());
         }
         // Erst die neue Taste belegen, damit bei einem Fehler die alte bleibt.
         self.register(hotkey)?;
-        let _ = self.app.global_shortcut().unregister(current.as_str());
+        if active {
+            let _ = self.app.global_shortcut().unregister(current.as_str());
+        }
         *current = hotkey.to_owned();
         Ok(())
     }
