@@ -1,6 +1,6 @@
 # 0003: Tastenerfassung je Plattform
 
-- Status: Linux vorgeschlagen, Prototyp steht aus; macOS und Windows angenommen
+- Status: angenommen, unter Fedora 45 mit GNOME 51 erprobt; macOS und Windows ungetestet
 - Datum: 2026-12-30
 
 ## Kontext
@@ -13,9 +13,18 @@ whispr hört zu, solange eine Taste gehalten wird. Es braucht also Drücken und 
 - Linux: Portal `org.freedesktop.portal.GlobalShortcuts` mit den Signalen `Activated` und `Deactivated`. Das Programm meldet sich vorher über `org.freedesktop.host.portal.Registry` mit seiner App-ID an.
 - macOS und Windows: `tauri-plugin-global-shortcut`.
 
+- Linux: Shift+F6 ist eine zweite Taste für Terminals (siehe [0004](0004-einfuegen.md)).
+
+## Ergebnisse des Prototyps
+
+- Außerhalb von Flatpak verlangt das Portal eine App-ID. whispr legt dafür beim Start `~/.local/share/applications/io.github.kimbo0o.whispr.desktop` an.
+- GNOME meldet eine gehaltene Taste etwa alle 30 ms erneut als `Activated`.
+- `Deactivated` kommt bei F6 zuverlässig. Bei Shift+F6 fehlt es, wenn Shift vor F6 losgelassen wird, weil GNOME die Kombination dann nicht mehr erkennt. Bleiben die Wiederholungen 250 ms lang aus, gilt die Taste deshalb als losgelassen.
+
 ## Folgen
 
-- Unter GNOME legt ein Systemdialog die Taste fest. Das Einstellungsfenster öffnet dort diesen Dialog, statt die Taste selbst abzufragen.
+- Unter GNOME legt ein Systemdialog die Tasten fest. Das Einstellungsfenster öffnet dort diesen Dialog, statt die Taste selbst abzufragen.
+- Wird Shift+F6 nach dem Start nur kurz angetippt, bevor je eine Taste länger gehalten wurde, kann die Aufnahme bis zum nächsten Tastendruck weiterlaufen.
 
 ## Verworfen
 
