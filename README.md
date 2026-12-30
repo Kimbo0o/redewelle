@@ -2,7 +2,7 @@
 
 **Diktieren per Tastendruck.** Taste halten, sprechen, loslassen: Redewelle wandelt Sprache mit Whisper in Text um und fügt ihn an der Cursorposition des aktiven Programms ein. Alles läuft auf dem eigenen Rechner.
 
-![Anzeige am Bildschirmrand: „Hört zu“, solange die Taste gehalten wird, danach „Verarbeitet“, bei Problemen eine Fehlermeldung. Darunter das jeweils passende Tray-Symbol.](docs/bilder/zustaende.png)
+![Anzeige am Bildschirmrand: „Hört zu“, solange die Taste gehalten wird, danach „Verarbeitet“, bei Problemen eine Fehlermeldung. Darunter die drei Tray-Symbole: weiße Welle für „Bereit“, rot für „Hört zu“, blau für „Verarbeitet“.](docs/bilder/zustaende.png)
 
 - **Bedienung:** Standardtaste ist F6. Unter Linux fügt Shift+F6 in Terminals ein.
 - **Sprache:** Deutsch, auch mit englischen Fachbegriffen.
