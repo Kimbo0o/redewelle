@@ -1,6 +1,6 @@
 # 0003: Tastenerfassung je Plattform
 
-- Status: angenommen, unter Fedora 45 mit GNOME 51 erprobt; macOS und Windows ungetestet
+- Status: angenommen, unter Fedora 45 mit GNOME 51 und unter macOS erprobt; Windows ungetestet
 - Datum: 2026-12-30
 
 ## Kontext

@@ -14,7 +14,7 @@
 | System | Stand |
 |---|---|
 | Fedora 45 mit GNOME | erprobt |
-| macOS ab 11, Apple Silicon | Paket startet, Diktieren noch nicht erprobt |
+| macOS ab 11, Apple Silicon | erprobt |
 | Windows | Paket wird gebaut, noch nicht erprobt |
 
 Fertige Pakete entstehen bei jedem Push in GitHub Actions und hängen dort am jeweiligen Lauf. Zum Herunterladen muss man bei GitHub angemeldet sein.
