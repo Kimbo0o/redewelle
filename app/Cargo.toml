@@ -11,6 +11,7 @@ publish = false
 tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
+arboard = "3.7"
 cpal = "0.18"
 rubato = "5"
 serde = { version = "1", features = ["derive"] }
@@ -35,6 +36,5 @@ tokio = { version = "1.55", features = ["fs", "io-util", "macros", "sync", "time
 
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 cpal = { version = "0.18", features = ["pulseaudio"] }
-arboard = "3.7"
 enigo = "0.6"
 tauri-plugin-global-shortcut = "2.4"

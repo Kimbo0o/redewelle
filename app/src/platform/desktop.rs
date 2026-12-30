@@ -6,13 +6,13 @@ use std::{
     time::Duration,
 };
 
-use arboard::{Clipboard, ImageData};
+use arboard::Clipboard;
 use enigo::{Direction, Enigo, Key, Keyboard, Settings};
 use tauri::AppHandle;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use super::{Platform, Setup};
-use crate::Event;
+use crate::{Event, clipboard::Saved, log};
 
 /// So lange darf das Zielprogramm brauchen, um die Zwischenablage zu lesen.
 const PASTE_TIME: Duration = Duration::from_millis(300);
@@ -82,33 +82,20 @@ impl Platform for Desktop {
     }
 }
 
-enum Saved {
-    Text(String),
-    Image(ImageData<'static>),
-    Nothing,
-}
-
 fn paste(text: String) -> Result<(), String> {
     let mut clipboard = Clipboard::new().map_err(|e| format!("Zwischenablage: {e}"))?;
-    let saved = if let Ok(text) = clipboard.get_text() {
-        Saved::Text(text)
-    } else if let Ok(image) = clipboard.get_image() {
-        Saved::Image(image)
-    } else {
-        Saved::Nothing
-    };
+    let saved = Saved::take(&mut clipboard);
     clipboard
         .set_text(text)
         .map_err(|e| format!("Zwischenablage: {e}"))?;
     let pasted = press_paste();
     thread::sleep(PASTE_TIME);
-    let restored = match saved {
-        Saved::Text(text) => clipboard.set_text(text),
-        Saved::Image(image) => clipboard.set_image(image),
-        Saved::Nothing => Ok(()),
-    };
-    if let Err(e) = restored {
-        crate::log(&format!("Zwischenablage nicht wiederhergestellt: {e}"));
+    log(&format!(
+        "Zwischenablage wiederherstellen: {}",
+        saved.kind()
+    ));
+    if let Err(e) = saved.restore(&mut clipboard) {
+        log(&format!("Zwischenablage nicht wiederhergestellt: {e}"));
     }
     pasted
 }

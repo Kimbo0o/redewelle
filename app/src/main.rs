@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod audio;
+mod clipboard;
 mod config;
 mod model;
 mod platform;
@@ -48,6 +49,13 @@ pub fn log(message: &str) {
 }
 
 fn main() {
+    // Nur über XWayland darf das Overlay den Fokus ablehnen und seinen Platz wählen (ADR 0005).
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("DISPLAY").is_some() && std::env::var_os("GDK_BACKEND").is_none() {
+        // SAFETY: Es läuft noch kein weiterer Thread.
+        unsafe { std::env::set_var("GDK_BACKEND", "x11") };
+    }
+
     let builder =
         tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app, _, _| {
             ui::open_settings(app)

@@ -6,14 +6,14 @@ use std::{
     path::{Path, PathBuf},
     pin::pin,
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use ashpd::{
     AppID,
     desktop::{
         PersistMode, Session,
-        clipboard::{Clipboard, SelectionOwnerChanged, SetSelectionOptions},
+        clipboard::{Clipboard, SetSelectionOptions},
         global_shortcuts::{GlobalShortcuts, NewShortcut, Shortcut},
         remote_desktop::{DeviceType, KeyState, RemoteDesktop, SelectDevicesOptions},
     },
@@ -21,13 +21,13 @@ use ashpd::{
 use futures_util::StreamExt;
 use tauri::async_runtime;
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    sync::{Mutex as AsyncMutex, Notify, OnceCell, mpsc as tokio_mpsc, oneshot},
+    io::AsyncWriteExt,
+    sync::{Notify, mpsc, oneshot},
     time::{sleep, timeout},
 };
 
 use super::{Platform, Setup};
-use crate::{Event, log};
+use crate::{Event, clipboard::Saved, log};
 
 const APP_ID: &str = "io.github.kimbo0o.whispr";
 const SHORTCUT: &str = "zuhoeren";
@@ -41,16 +41,11 @@ const TEXT_TYPES: [&str; 4] = [
     "text/plain",
     "STRING",
 ];
-/// Größere Inhalte der Zwischenablage werden nicht gesichert.
-const MAX_SAVED: u64 = 64 * 1024 * 1024;
-
-type Content = Vec<(String, Vec<u8>)>;
-
 pub struct Portal {
     hotkey: Arc<Mutex<String>>,
-    configure: tokio_mpsc::UnboundedSender<()>,
-    paster: Arc<AsyncMutex<Option<Paster>>>,
-    registered: Arc<OnceCell<()>>,
+    configure: mpsc::UnboundedSender<()>,
+    /// Bleibt offen, weil whispr den wiederhergestellten Inhalt selbst anbietet.
+    clipboard: Mutex<Option<arboard::Clipboard>>,
     token_file: PathBuf,
 }
 
@@ -59,24 +54,26 @@ impl Platform for Portal {
 
     fn start(setup: Setup) -> Self {
         let hotkey = Arc::new(Mutex::new(String::new()));
-        let (configure, requests) = tokio_mpsc::unbounded_channel();
+        let (configure, requests) = mpsc::unbounded_channel();
+        let clipboard = arboard::Clipboard::new()
+            .inspect_err(|e| log(&format!("Zwischenablage nicht wiederherstellbar: {e}")))
+            .ok();
         let portal = Self {
             hotkey: Arc::clone(&hotkey),
             configure,
-            paster: Arc::default(),
-            registered: Arc::default(),
+            clipboard: Mutex::new(clipboard),
             token_file: setup.data_dir.join("fernsteuerung.token"),
         };
 
-        let registered = Arc::clone(&portal.registered);
-        let paster = Arc::clone(&portal.paster);
         let token_file = portal.token_file.clone();
         async_runtime::spawn(async move {
-            register(&registered, &setup.app).await;
-            // Nacheinander, damit nie zwei Systemdialoge gleichzeitig offen sind.
-            match Paster::open(&token_file).await {
-                Ok(opened) => *paster.lock().await = Some(opened),
-                Err(e) => log(&format!("Einfügen noch nicht möglich: {e}")),
+            register(&setup.app).await;
+            // Die Erlaubnis gleich beim ersten Start einholen, nicht mitten im Diktat.
+            // Danach erst die Taste, damit nie zwei Systemdialoge gleichzeitig offen sind.
+            if !token_file.exists()
+                && let Err(e) = Paster::open(&token_file).await
+            {
+                log(&format!("Einfügen noch nicht erlaubt: {e}"));
             }
             let events = setup.events.clone();
             if let Err(e) = listen(setup, hotkey, requests).await {
@@ -87,27 +84,23 @@ impl Platform for Portal {
     }
 
     fn insert(&self, text: &str) -> Result<(), String> {
-        async_runtime::block_on(async {
-            let mut paster = self.paster.lock().await;
-            // Der Benutzer kann die Fernsteuerung jederzeit über die Kopfleiste beenden.
-            for _ in 0..2 {
-                if paster.is_none() {
-                    *paster = Some(
-                        Paster::open(&self.token_file)
-                            .await
-                            .map_err(|e| format!("Einfügen nicht erlaubt: {e}"))?,
-                    );
-                }
-                match paster.as_ref().expect("gerade geöffnet").paste(text).await {
-                    Ok(()) => return Ok(()),
-                    Err(e) => {
-                        log(&format!("Einfügen fehlgeschlagen, öffne Sitzung neu: {e}"));
-                        *paster = None;
-                    }
-                }
+        let mut clipboard = self.clipboard.lock().unwrap();
+        let saved = clipboard.as_mut().map(Saved::take);
+        // GNOME zeigt die Fernsteuerung in der Kopfleiste an, solange die Sitzung offen ist.
+        // Daher gibt es sie nur für die Dauer des Einfügens.
+        let paster = async_runtime::block_on(Paster::open(&self.token_file))
+            .map_err(|e| format!("Einfügen nicht erlaubt: {e}"))?;
+        let pasted = async_runtime::block_on(paster.paste(text));
+        if let (Some(clipboard), Some(saved)) = (clipboard.as_mut(), saved) {
+            log(&format!(
+                "Zwischenablage wiederherstellen: {}",
+                saved.kind()
+            ));
+            if let Err(e) = saved.restore(clipboard) {
+                log(&format!("Zwischenablage nicht wiederhergestellt: {e}"));
             }
-            Err("Einfügen fehlgeschlagen".into())
-        })
+        }
+        pasted.map_err(|e| format!("Einfügen fehlgeschlagen: {e}"))
     }
 
     fn change_hotkey(&self, _: &str) -> Result<(), String> {
@@ -122,19 +115,14 @@ impl Platform for Portal {
 }
 
 /// Ohne App-ID samt `.desktop`-Datei kann das Portal nichts dauerhaft zuordnen.
-async fn register(registered: &OnceCell<()>, app: &tauri::AppHandle) {
-    registered
-        .get_or_init(|| async {
-            if let Err(e) = write_desktop_file(app) {
-                log(&format!(".desktop-Datei nicht geschrieben: {e}"));
-            }
-            match ashpd::register_host_app(AppID::try_from(APP_ID).expect("gültige App-ID")).await
-            {
-                Ok(()) => log("App-ID beim Portal registriert"),
-                Err(e) => log(&format!("App-ID nicht registriert: {e}")),
-            }
-        })
-        .await;
+async fn register(app: &tauri::AppHandle) {
+    if let Err(e) = write_desktop_file(app) {
+        log(&format!(".desktop-Datei nicht geschrieben: {e}"));
+    }
+    match ashpd::register_host_app(AppID::try_from(APP_ID).expect("gültige App-ID")).await {
+        Ok(()) => log("App-ID beim Portal registriert"),
+        Err(e) => log(&format!("App-ID nicht registriert: {e}")),
+    }
 }
 
 fn write_desktop_file(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
@@ -160,7 +148,7 @@ fn write_desktop_file(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::
 async fn listen(
     setup: Setup,
     hotkey: Arc<Mutex<String>>,
-    mut configure: tokio_mpsc::UnboundedReceiver<()>,
+    mut configure: mpsc::UnboundedReceiver<()>,
 ) -> ashpd::Result<()> {
     let portal = GlobalShortcuts::new().await?;
     let mut pressed = portal.receive_activated().await?;
@@ -182,14 +170,18 @@ async fn listen(
         .response()?;
     show(bound.shortcuts());
 
+    let mut held = false;
     loop {
         tokio::select! {
-            Some(e) = pressed.next() => {
-                log(&format!("Taste gedrückt (t={} ms)", e.timestamp().as_millis()));
+            // GNOME meldet eine gehaltene Taste alle 30 ms erneut.
+            Some(_) = pressed.next() => if !held {
+                held = true;
+                log("Taste gedrückt");
                 let _ = setup.events.send(Event::Pressed);
-            }
-            Some(e) = released.next() => {
-                log(&format!("Taste losgelassen (t={} ms)", e.timestamp().as_millis()));
+            },
+            Some(_) = released.next() => {
+                held = false;
+                log("Taste losgelassen");
                 let _ = setup.events.send(Event::Released);
             }
             Some(e) = changed.next() => show(e.shortcuts()),
@@ -214,49 +206,23 @@ struct Paster {
 
 #[derive(Default)]
 struct Shared {
-    /// Was whispr gerade in der Zwischenablage anbietet.
-    offered: Mutex<Content>,
-    /// Formate, die ein anderes Programm anbietet; `None`, solange whispr anbietet.
-    foreign: Mutex<Option<Vec<String>>>,
-    /// Ein Programm hat den angebotenen Inhalt gelesen.
+    /// Der Text, den whispr gerade in der Zwischenablage anbietet.
+    text: Mutex<String>,
+    /// Jemand hat den Text gelesen.
     read: Notify,
 }
 
 impl Shared {
-    fn owner_changed(&self, change: &SelectionOwnerChanged) {
-        let own = change.session_is_owner().unwrap_or(false);
-        log(&format!(
-            "Zwischenablage gewechselt, eigene: {own}, Formate: {}",
-            change.mime_types().len()
-        ));
-        *self.foreign.lock().unwrap() = (!own).then(|| change.mime_types().to_vec());
-    }
-
-    async fn transfer(
-        &self,
-        clipboard: &Clipboard,
-        session: &Session<RemoteDesktop>,
-        mime: &str,
-        serial: u32,
-    ) {
-        let data = {
-            let offered = self.offered.lock().unwrap();
-            offered
-                .iter()
-                .find(|(m, _)| m == mime)
-                .map(|(_, data)| data.clone())
-        };
-        let written = match data {
-            Some(data) => write_selection(clipboard, session, serial, &data)
-                .await
-                .is_ok(),
-            None => false,
-        };
-        log(&format!("Zwischenablage gelesen als {mime}: {written}"));
+    async fn transfer(&self, clipboard: &Clipboard, session: &Session<RemoteDesktop>, serial: u32) {
+        let text = self.text.lock().unwrap().clone();
+        let written = write_selection(clipboard, session, serial, text.as_bytes()).await;
+        if let Err(e) = &written {
+            log(&format!("Text nicht übergeben: {e}"));
+        }
         let _ = clipboard
-            .selection_write_done(session, serial, written)
+            .selection_write_done(session, serial, written.is_ok())
             .await;
-        if written {
+        if written.is_ok() {
             self.read.notify_one();
         }
     }
@@ -330,39 +296,34 @@ impl Paster {
         let shared = Arc::clone(&self.shared);
         let (ready, subscribed) = oneshot::channel();
         self.tasks.push(async_runtime::spawn(async move {
-            let streams = tokio::try_join!(
-                clipboard.receive_selection_owner_changed::<RemoteDesktop>(),
-                clipboard.receive_selection_transfer::<RemoteDesktop>(),
-            );
-            let (owners, transfers) = match streams {
-                Ok(streams) => streams,
+            let mut transfers = match clipboard
+                .receive_selection_transfer::<RemoteDesktop>()
+                .await
+            {
+                Ok(transfers) => pin!(transfers),
                 Err(e) => {
                     let _ = ready.send(Err(e));
                     return;
                 }
             };
             let _ = ready.send(Ok(()));
-            let (mut owners, mut transfers) = (pin!(owners), pin!(transfers));
-            loop {
-                tokio::select! {
-                    Some((_, change)) = owners.next() => shared.owner_changed(&change),
-                    Some((_, mime, serial)) = transfers.next() => {
-                        shared.transfer(&clipboard, &session, &mime, serial).await;
-                    }
-                    else => return,
-                }
+            while let Some((_, _, serial)) = transfers.next().await {
+                shared.transfer(&clipboard, &session, serial).await;
             }
         }));
         subscribed.await.unwrap_or(Ok(()))
     }
 
     async fn paste(&self, text: &str) -> ashpd::Result<()> {
-        let saved = self.save().await;
-        let text = text.as_bytes().to_vec();
-        self.offer(TEXT_TYPES.map(|m| (m.to_owned(), text.clone())).into())
+        *self.shared.text.lock().unwrap() = text.to_owned();
+        self.clipboard
+            .set_selection(
+                &self.session,
+                SetSelectionOptions::default().set_mime_types(&TEXT_TYPES),
+            )
             .await?;
-        // Eine alte Meldung verwerfen, damit nur der neue Text zählt.
-        let _ = timeout(Duration::ZERO, self.shared.read.notified()).await;
+        // GNOME legt sofort selbst eine Kopie an. Erst der nächste Zugriff ist das Zielprogramm.
+        let copied = self.wait_for_read(Duration::from_millis(100)).await;
 
         self.key(KEY_CONTROL, KeyState::Pressed).await?;
         let pressed = self.key(KEY_V, KeyState::Pressed).await;
@@ -371,72 +332,25 @@ impl Paster {
         self.key(KEY_CONTROL, KeyState::Released).await?;
         pressed.and(released)?;
 
-        if timeout(Duration::from_secs(1), self.shared.read.notified())
-            .await
-            .is_err()
-        {
-            log("Kein Programm hat den Text abgeholt");
-        }
-        // Manche Programme lesen mehrfach oder in mehreren Formaten.
-        sleep(Duration::from_millis(200)).await;
-        if !saved.is_empty() {
-            self.offer(saved).await?;
-        }
+        let start = Instant::now();
+        let read = self.wait_for_read(Duration::from_secs(1)).await;
+        log(&format!(
+            "Kopie durch GNOME: {copied}, vom Zielprogramm gelesen: {read} nach {:?}",
+            start.elapsed()
+        ));
+        // Manche Programme lesen mehrfach.
+        sleep(Duration::from_millis(150)).await;
         Ok(())
+    }
+
+    async fn wait_for_read(&self, limit: Duration) -> bool {
+        timeout(limit, self.shared.read.notified()).await.is_ok()
     }
 
     async fn key(&self, keysym: i32, state: KeyState) -> ashpd::Result<()> {
         self.remote
             .notify_keyboard_keysym(&self.session, keysym, state, Default::default())
             .await
-    }
-
-    async fn offer(&self, content: Content) -> ashpd::Result<()> {
-        let types: Vec<String> = content.iter().map(|(m, _)| m.clone()).collect();
-        let types: Vec<&str> = types.iter().map(String::as_str).collect();
-        *self.shared.offered.lock().unwrap() = content;
-        self.clipboard
-            .set_selection(
-                &self.session,
-                SetSelectionOptions::default().set_mime_types(&types),
-            )
-            .await
-    }
-
-    /// Bisheriger Inhalt der Zwischenablage in allen angebotenen Formaten.
-    async fn save(&self) -> Content {
-        let Some(types) = self.shared.foreign.lock().unwrap().clone() else {
-            // whispr bietet noch den zuletzt wiederhergestellten Inhalt an.
-            return self.shared.offered.lock().unwrap().clone();
-        };
-        let mut content = Content::new();
-        for mime in types {
-            match timeout(Duration::from_millis(500), self.read(&mime)).await {
-                Ok(Ok(data)) => content.push((mime, data)),
-                Ok(Err(e)) => log(&format!("Format {mime} nicht gesichert: {e}")),
-                Err(_) => log(&format!(
-                    "Format {mime} nicht gesichert: Zeitüberschreitung"
-                )),
-            }
-        }
-        log(&format!(
-            "Zwischenablage gesichert, Formate: {}",
-            content.len()
-        ));
-        content
-    }
-
-    async fn read(&self, mime: &str) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> {
-        let fd = self.clipboard.selection_read(&self.session, mime).await?;
-        let mut data = Vec::new();
-        tokio::fs::File::from_std(std::os::fd::OwnedFd::from(fd).into())
-            .take(MAX_SAVED + 1)
-            .read_to_end(&mut data)
-            .await?;
-        if data.len() as u64 > MAX_SAVED {
-            return Err("zu groß".into());
-        }
-        Ok(data)
     }
 }
 

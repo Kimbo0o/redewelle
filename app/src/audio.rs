@@ -1,9 +1,13 @@
 //! Mikrofonaufnahme. Die Daten bleiben im Arbeitsspeicher.
 
-use std::sync::{Arc, Mutex};
+use std::{
+    sync::{Arc, Mutex},
+    thread,
+    time::Duration,
+};
 
 use cpal::{
-    FromSample, SampleFormat, SizedSample, StreamConfig,
+    BufferSize, FromSample, SampleFormat, SizedSample, StreamConfig,
     traits::{DeviceTrait, HostTrait, StreamTrait},
 };
 use rubato::{Fft, FixedSync, Resampler, audioadapter_buffers::owned::InterleavedOwned};
@@ -68,7 +72,11 @@ impl Recording {
             .default_input_config()
             .map_err(|e| format!("Mikrofon nicht nutzbar: {e}"))?;
         let format = supported.sample_format();
-        let config = supported.config();
+        let mut config = supported.config();
+        if cfg!(target_os = "linux") {
+            // Ohne Vorgabe liefert PulseAudio nur alle zwei Sekunden Daten.
+            config.buffer_size = BufferSize::Fixed(config.sample_rate / 20);
+        }
         let samples = Arc::new(Mutex::new(Vec::new()));
         let stream = match format {
             SampleFormat::F32 => open::<f32>(&device, &config, &samples),
@@ -89,6 +97,8 @@ impl Recording {
 
     /// Beendet die Aufnahme und liefert 16 kHz mono.
     pub fn finish(self) -> Result<Vec<f32>, String> {
+        // Den letzten, noch nicht gelieferten Block abwarten.
+        thread::sleep(Duration::from_millis(120));
         drop(self.stream);
         let samples = std::mem::take(&mut *self.samples.lock().unwrap());
         resample(samples, self.rate)
@@ -173,6 +183,20 @@ mod tests {
             // Der Ton muss die Umrechnung mit gleicher Lautstärke überstehen.
             assert!((loudest(&out) - 0.5 / 2f32.sqrt()).abs() < 0.02);
         }
+    }
+
+    /// `cargo test -- --ignored records_without_gaps --nocapture`
+    #[test]
+    #[ignore = "braucht ein Mikrofon"]
+    fn records_without_gaps() {
+        let start = std::time::Instant::now();
+        let recording = Recording::start(None).unwrap();
+        println!("Start nach {:?}", start.elapsed());
+        thread::sleep(Duration::from_secs(3));
+        let samples = recording.finish().unwrap();
+        let seconds = samples.len() as f32 / WHISPER_RATE as f32;
+        println!("{seconds:.2} s, Pegel {:.4}", loudest(&samples));
+        assert!((2.9..3.4).contains(&seconds));
     }
 
     #[test]
