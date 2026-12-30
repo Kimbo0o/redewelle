@@ -146,7 +146,7 @@ fn write_desktop_file(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::
     let program = std::env::current_exe()?;
     let content = format!(
         "[Desktop Entry]\nType=Application\nName=whispr\nComment=Lokale Spracheingabe per Tastendruck\n\
-         Exec=\"{}\"\nIcon=whispr\nCategories=Utility;\nStartupNotify=false\n",
+         Exec=\"{}\"\nIcon=whispr\nCategories=Utility;\nStartupNotify=false\nNoDisplay=true\n",
         program.display()
     );
     if fs::read_to_string(&path).is_ok_and(|old| old == content) {
