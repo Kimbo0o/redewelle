@@ -2,6 +2,9 @@ const TEXTS = {
   en: {
     hotkey: "Push-to-talk key",
     microphone: "Microphone",
+    language: "Dictation language",
+    german: "German",
+    english: "English",
     model: "Speech recognition",
     autostart: "Start at login",
     notSet: "Not set yet",
@@ -14,6 +17,9 @@ const TEXTS = {
   de: {
     hotkey: "Taste zum Sprechen",
     microphone: "Mikrofon",
+    language: "Diktiersprache",
+    german: "Deutsch",
+    english: "Englisch",
     model: "Spracherkennung",
     autostart: "Beim Anmelden starten",
     notSet: "Noch nicht festgelegt",
@@ -74,6 +80,7 @@ async function load() {
     microphone.add(new Option(texts.missingMicrophone, chosen));
   }
   microphone.value = chosen;
+  byId("language").value = view.language;
   byId("autostart").checked = view.autostart;
   byId("model").replaceChildren(...view.models.map(({ id, label }) => new Option(label, id)));
   byId("model").value = view.model;
@@ -81,6 +88,10 @@ async function load() {
 
 microphone.addEventListener("change", () =>
   run("set_microphone", { id: microphone.value || null }),
+);
+
+byId("language").addEventListener("change", ({ target }) =>
+  run("set_language", { language: target.value }),
 );
 
 byId("model").addEventListener("change", ({ target }) => run("set_model", { id: target.value }));

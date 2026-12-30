@@ -5,7 +5,7 @@
 ![The overlay at the bottom of the screen: "Listening" while the key is held, then "Processing", and an error message if something goes wrong. Below it the three tray icons: a white wave for "Ready", red for "Listening", blue for "Processing".](docs/images/states.png)
 
 - **Usage:** The default key is F6. On Linux, Shift+F6 inserts into terminals.
-- **Dictation language:** German, including English technical terms. Other languages are not supported yet.
+- **Dictation language:** German (default) or English, chosen in the settings. English technical terms in German sentences work too.
 - **User interface:** English or German, depending on the system language.
 - **Privacy:** Recordings stay in memory and are discarded after transcription. Redewelle only needs the internet to download the speech models.
 - **Autostart:** Redewelle starts at login. You can turn this off.
@@ -22,9 +22,9 @@ Packages are available under [Releases](https://github.com/Kimbo0o/redewelle/rel
 
 ## Settings
 
-The key, microphone and speech model can be changed through the tray icon. Starting the program a second time also opens the settings.
+The key, microphone, dictation language and speech model can be changed through the tray icon. Starting the program a second time also opens the settings.
 
-<img src="docs/images/settings.png" width="522" alt="Settings window with push-to-talk key, microphone, speech recognition and autostart">
+<img src="docs/images/settings.png" width="522" alt="Settings window with push-to-talk key, microphone, dictation language, speech recognition and autostart">
 
 | Model | Size | Suitable for |
 |---|---|---|

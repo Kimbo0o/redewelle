@@ -4,6 +4,8 @@ use std::{fs, io, path::Path};
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::Language;
+
 pub const DEFAULT_HOTKEY: &str = "F6";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -13,6 +15,8 @@ pub struct Config {
     pub hotkey: String,
     /// ID of the microphone, `None` means the default microphone.
     pub microphone: Option<String>,
+    /// Spoken language, independent of the user interface (ADR 0009).
+    pub language: Language,
     /// ID from `model::MODELS`.
     pub model: String,
     /// Start at login.
@@ -24,6 +28,7 @@ impl Default for Config {
         Self {
             hotkey: DEFAULT_HOTKEY.into(),
             microphone: None,
+            language: Language::German,
             model: crate::model::DEFAULT_MODEL.into(),
             autostart: true,
         }
@@ -61,6 +66,7 @@ mod tests {
         let config = Config {
             hotkey: "Ctrl+F7".into(),
             microphone: Some("pulseaudio:mic".into()),
+            language: Language::English,
             model: "base".into(),
             autostart: false,
         };
@@ -75,6 +81,7 @@ mod tests {
     fn missing_fields_use_defaults() {
         let config: Config = serde_json::from_str(r#"{"microphone":"a"}"#).unwrap();
         assert_eq!(config.hotkey, DEFAULT_HOTKEY);
+        assert_eq!(config.language, Language::German);
         assert!(config.autostart);
     }
 }

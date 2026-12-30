@@ -15,7 +15,7 @@ The project was first written entirely in German. The repository is meant to be 
 
 ## Consequences
 
-- There is no language setting in the app, it follows the system.
-- The language of the dictation does not depend on the interface, it stays German (see [0002](0002-whisper-model-and-language.md)).
+- The language of the user interface cannot be set in the app, it follows the system.
+- The language of the dictation does not depend on the interface, it is chosen in the settings (see [0002](0002-whisper-model-and-language.md)).
 - Error details from libraries and the system always appear in their own language, usually English.
 - Commit messages before this decision are in German.

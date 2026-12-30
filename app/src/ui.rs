@@ -23,7 +23,7 @@ use tauri_plugin_autostart::ManagerExt;
 use crate::{
     Job, State,
     audio::{self, Microphone},
-    i18n::{language, tr},
+    i18n::{Language, language, tr},
     log,
     model::MODELS,
     platform::{Current, Platform},
@@ -292,7 +292,7 @@ pub fn open_settings(app: &AppHandle) {
         let window = WebviewWindowBuilder::new(&app, "settings", WebviewUrl::default())
             .title(tr!("Redewelle – Settings", "Redewelle – Einstellungen"))
             .initialization_script(language_script())
-            .inner_size(520.0, 460.0)
+            .inner_size(520.0, 550.0)
             .resizable(false)
             .build();
         if let Err(e) = window {
@@ -313,6 +313,7 @@ pub struct SettingsView {
     system_hotkey_dialog: bool,
     microphone: Option<String>,
     microphones: Vec<Microphone>,
+    language: Language,
     autostart: bool,
     model: String,
     models: Vec<ModelView>,
@@ -333,6 +334,7 @@ pub fn settings(app: AppHandle) -> Result<SettingsView, String> {
         system_hotkey_dialog: Current::SYSTEM_HOTKEY_DIALOG,
         microphone: config.microphone,
         microphones: audio::microphones()?,
+        language: config.language,
         autostart: config.autostart,
         model: config.model,
         models: MODELS
@@ -350,6 +352,12 @@ pub fn settings(app: AppHandle) -> Result<SettingsView, String> {
 pub fn set_microphone(app: AppHandle, id: Option<String>) -> Result<(), String> {
     app.state::<State>()
         .update_config(|config| config.microphone = id)
+}
+
+#[tauri::command(async)]
+pub fn set_language(app: AppHandle, language: Language) -> Result<(), String> {
+    app.state::<State>()
+        .update_config(|config| config.language = language)
 }
 
 #[tauri::command(async)]

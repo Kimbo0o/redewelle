@@ -7,11 +7,25 @@ use whisper_rs::{
     WhisperVadContextParams, WhisperVadParams,
 };
 
-use crate::{audio::WHISPER_RATE, i18n::tr};
+use crate::{
+    audio::WHISPER_RATE,
+    i18n::{Language, tr},
+};
 
-/// Guides the spelling of English terms in German sentences.
-const PROMPT: &str = "Ich habe den Branch gepusht und einen Pull Request erstellt. \
-    Nach dem Code Review kommt der Commit in den Main Branch.";
+/// Guides the spelling of technical terms, in German sentences too.
+fn prompt(language: Language) -> &'static str {
+    match language {
+        Language::English => {
+            "I pushed the branch and opened a pull request. \
+            After the code review, the commit goes into the main branch."
+        }
+        Language::German => {
+            "Ich habe den Branch gepusht und einen Pull Request erstellt. \
+            Nach dem Code Review kommt der Commit in den Main Branch."
+        }
+    }
+}
+
 /// Shorter recordings count as an accidental key press.
 const MIN_SAMPLES: usize = WHISPER_RATE as usize * 3 / 10;
 /// This much is kept before and after the speech, so that no syllable is lost.
@@ -66,7 +80,11 @@ impl Transcriber {
     }
 
     /// Returns `None` if nothing was said.
-    pub fn transcribe(&mut self, samples: &[f32]) -> Result<Option<String>, String> {
+    pub fn transcribe(
+        &mut self,
+        samples: &[f32],
+        language: Language,
+    ) -> Result<Option<String>, String> {
         if samples.len() < MIN_SAMPLES {
             return Ok(None);
         }
@@ -87,8 +105,8 @@ impl Transcriber {
             beam_size: 5,
             patience: -1.0,
         });
-        params.set_language(Some("de"));
-        params.set_initial_prompt(PROMPT);
+        params.set_language(Some(language.code()));
+        params.set_initial_prompt(prompt(language));
         params.set_suppress_nst(true);
         params.set_print_progress(false);
         params.set_print_realtime(false);
@@ -130,20 +148,13 @@ mod tests {
         .collect()
     }
 
-    /// Needs a folder with the models and `test.wav` (16 kHz, mono, 16 bit), a German sentence
-    /// containing "Pull Request":
+    /// Needs a folder with the models and the recordings `test.wav` (German) and `test-en.wav`
+    /// (English), 16 kHz, mono, 16 bit, each with one sentence containing "Pull Request":
     /// `REDEWELLE_TEST_MODEL=base REDEWELLE_TEST_DIR=… cargo test --release -- --ignored --nocapture hears_only_speech`
     #[test]
     #[ignore = "needs models and a recording"]
     fn hears_only_speech() {
         let dir = std::path::PathBuf::from(std::env::var("REDEWELLE_TEST_DIR").unwrap());
-        let wav = std::fs::read(dir.join("test.wav")).unwrap();
-        let speech: Vec<f32> = wav[44..]
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|b| f32::from(i16::from_le_bytes(*b)) / 32768.0)
-            .collect();
         let load = |model: &crate::model::Model| dir.join(model.file);
         let mut transcriber = Transcriber::load(
             &load(crate::model::find(
@@ -153,26 +164,44 @@ mod tests {
         )
         .unwrap();
 
+        for (language, file) in [
+            (Language::German, "test.wav"),
+            (Language::English, "test-en.wav"),
+        ] {
+            check(&mut transcriber, language, &read_wav(&dir.join(file)));
+        }
+    }
+
+    fn read_wav(path: &Path) -> Vec<f32> {
+        std::fs::read(path).unwrap()[44..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|b| f32::from(i16::from_le_bytes(*b)) / 32768.0)
+            .collect()
+    }
+
+    fn check(transcriber: &mut Transcriber, language: Language, speech: &[f32]) {
         for level in [0.0, 0.005, 0.02, 0.08] {
-            let text = transcriber.transcribe(&noise(4, level)).unwrap();
+            let text = transcriber.transcribe(&noise(4, level), language).unwrap();
             println!("Noise {level}: {text:?}");
             assert_eq!(text, None);
         }
 
         let start = std::time::Instant::now();
-        let alone = transcriber.transcribe(&speech).unwrap().unwrap();
-        println!("Speech after {:?}: {alone}", start.elapsed());
-        assert!(alone.contains("Pull Request"));
+        let alone = transcriber.transcribe(speech, language).unwrap().unwrap();
+        println!("{language:?} speech after {:?}: {alone}", start.elapsed());
+        assert!(alone.to_lowercase().contains("pull request"));
 
         // Pauses before and after are dropped without cutting into the sentence.
-        let padded = [noise(3, 0.005), speech.clone(), noise(5, 0.005)].concat();
+        let padded = [&noise(3, 0.005), speech, &noise(5, 0.005)].concat();
         let cut = transcriber.trim_silence(&padded).unwrap().unwrap();
         let seconds = |samples: &[f32]| samples.len() as f32 / WHISPER_RATE as f32;
         println!("{:.2} s to {:.2} s", seconds(&padded), seconds(&cut));
-        assert!((seconds(&cut) - seconds(&speech)).abs() < 0.6);
-        let text = transcriber.transcribe(&padded).unwrap().unwrap();
+        assert!((seconds(&cut) - seconds(speech)).abs() < 0.6);
+        let text = transcriber.transcribe(&padded, language).unwrap().unwrap();
         println!("With pauses: {text}");
-        assert!(text.contains("Pull Request"));
+        assert!(text.to_lowercase().contains("pull request"));
         assert!(text.split_whitespace().count() <= alone.split_whitespace().count() + 1);
     }
 }

@@ -1,10 +1,14 @@
-//! The user interface speaks English and German.
+//! English and German, for the user interface and for dictation.
 
 use std::sync::OnceLock;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Language {
+    #[serde(rename = "en")]
     English,
+    #[serde(rename = "de")]
     German,
 }
 
@@ -32,7 +36,7 @@ impl Language {
     }
 }
 
-/// Follows the system language, checked once at startup.
+/// Language of the user interface. Follows the system language, checked once at startup.
 pub fn language() -> Language {
     static LANGUAGE: OnceLock<Language> = OnceLock::new();
     *LANGUAGE.get_or_init(|| Language::pick(sys_locale::get_locales()))

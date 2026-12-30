@@ -90,6 +90,7 @@ fn main() {
             ui::settings,
             ui::set_microphone,
             ui::set_autostart,
+            ui::set_language,
             ui::set_model,
             ui::change_hotkey
         ])
@@ -196,7 +197,8 @@ fn process(
     job: Job,
 ) -> Result<(), String> {
     let state = app.state::<State>();
-    let model = model::find(&state.config().model);
+    let config = state.config();
+    let model = model::find(&config.model);
     // After a failed download the next key press tries again.
     let transcriber = match loaded {
         Some((id, ready)) if *id == model.id => ready,
@@ -222,7 +224,7 @@ fn process(
     };
     let seconds = samples.len() as f32 / audio::WHISPER_RATE as f32;
     let start = Instant::now();
-    let text = transcriber.transcribe(&samples)?;
+    let text = transcriber.transcribe(&samples, config.language)?;
     log(&format!(
         "Transcribed {seconds:.1} s of audio in {:?}, text: {}",
         start.elapsed(),
