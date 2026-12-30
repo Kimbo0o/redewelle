@@ -16,7 +16,7 @@
 |---|---|
 | Fedora 45 with GNOME | tested |
 | macOS 11 or later, Apple Silicon | tested |
-| Windows | package is built, not tested yet |
+| Windows, 64-bit | tested, transcribes on the CPU only |
 
 Packages are available under [Releases](https://github.com/Kimbo0o/redewelle/releases). Every push also builds packages in [GitHub Actions](https://github.com/Kimbo0o/redewelle/actions), attached to the respective run. Downloading those requires a GitHub login.
 

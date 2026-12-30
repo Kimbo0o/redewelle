@@ -1,6 +1,6 @@
 # 0003: Key capture per platform
 
-- Status: accepted, tested on Fedora 45 with GNOME 51 and on macOS; Windows untested
+- Status: accepted, tested on Fedora 45 with GNOME 51, macOS and Windows
 - Date: 2026-12-30
 
 ## Context

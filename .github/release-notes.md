@@ -6,7 +6,7 @@ First release of Redewelle: hold a key, speak, release, and the text appears at 
 |---|---|---|
 | Fedora with GNOME | `.rpm` | tested |
 | macOS 11 or later, Apple Silicon | `.dmg` | tested |
-| Windows, 64-bit | `.exe` | not tested yet |
+| Windows, 64-bit | `.exe` | tested, transcribes on the CPU only |
 
 ## Good to know
 
