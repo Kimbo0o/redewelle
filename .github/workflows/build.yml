@@ -18,11 +18,17 @@ env:
     webkit2gtk4.1-devel libappindicator-gtk3-devel librsvg2-devel openssl-devel dbus-devel
     vulkan-headers vulkan-loader-devel spirv-headers-devel glslc nodejs-npm rpm-build git
 
+# Zu `ulimit` in den Fedora-Jobs: whisper.cpp startet beim Bauen für Vulkan über 1000 Threads mit je
+# 8 MB Stapel. Auf den kleinen GitHub-Rechnern schlägt dann `fork` fehl, und es fehlen ohne
+# Fehlermeldung Shader, was erst der Linker bemerkt. 2 MB je Thread genügen.
 jobs:
   pruefen:
     name: Prüfen
     runs-on: ubuntu-latest
     container: fedora:45
+    defaults:
+      run:
+        shell: sh -c "ulimit -S -s 2048 && exec sh -e {0}"
     steps:
       - run: dnf install -y $FEDORA_PAKETE
       - uses: actions/checkout@v7
@@ -36,6 +42,9 @@ jobs:
     name: Fedora
     runs-on: ubuntu-latest
     container: fedora:45
+    defaults:
+      run:
+        shell: sh -c "ulimit -S -s 2048 && exec sh -e {0}"
     steps:
       - run: dnf install -y $FEDORA_PAKETE
       - uses: actions/checkout@v7

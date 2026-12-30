@@ -23,6 +23,7 @@ Gesprochen wird Deutsch mit englischen Programmierbegriffen. Die Umwandlung läu
 ## Folgen
 
 - Das RPM braucht `vulkan-loader`, der Bau zusätzlich die Vulkan-Header und `glslc`.
+- Auf Rechnern mit wenig Arbeitsspeicher (etwa 8 GB) scheitert der Bau für Vulkan erst beim Linken mit `undefined reference to matmul_…`. Abhilfe ist `ulimit -S -s 2048` vor dem Bauen, GitHub Actions macht das so.
 - Ohne Grafikkarte ist das Standardmodell zu langsam, dann muss man ein kleineres wählen.
 - Die Geschwindigkeit auf dem schwächsten Rechner (MacBook M1, 16 GB) ist noch nicht gemessen.
 - Rein englische Sätze werden als Deutsch behandelt und können schlechter erkannt werden.
