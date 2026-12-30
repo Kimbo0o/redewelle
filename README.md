@@ -71,8 +71,15 @@ cd app && npx @tauri-apps/cli@2 build --bundles rpm
 
 Bricht der Bau beim Linken mit `undefined reference to matmul_…` ab, reicht der Arbeitsspeicher nicht. Dann hilft `cargo clean` und danach `ulimit -S -s 2048` vor dem Bauen.
 
+Nach geänderten Abhängigkeiten die Lizenzhinweise neu erzeugen, sonst schlägt die Prüfung auf GitHub fehl:
+
+```sh
+cargo install --locked cargo-about@0.9.3 --features cli
+cargo about generate --locked --fail -m app/Cargo.toml -c about.toml about.hbs -o THIRD-PARTY-LICENSES.txt
+```
+
 Architekturentscheidungen stehen in [docs/adr](docs/adr/README.md).
 
 ## Lizenz
 
-[MIT](LICENSE). Die Spracherkennung nutzt [whisper.cpp](https://github.com/ggml-org/whisper.cpp) und Modelle von OpenAI.
+[MIT](LICENSE). Die Spracherkennung nutzt [whisper.cpp](https://github.com/ggml-org/whisper.cpp) und Modelle von OpenAI. Die Lizenzen aller enthaltenen Bibliotheken stehen in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt) und liegen den fertigen Paketen bei.

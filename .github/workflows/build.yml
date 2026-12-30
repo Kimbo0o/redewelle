@@ -35,6 +35,11 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
       - run: cargo deny check
+      - name: Lizenzhinweise aktuell?
+        run: |
+          cargo install --locked cargo-about@0.9.3 --features cli
+          ~/.cargo/bin/cargo-about about generate --locked --fail -m app/Cargo.toml -c about.toml about.hbs -o /tmp/licenses.txt
+          diff -q /tmp/licenses.txt THIRD-PARTY-LICENSES.txt
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
 

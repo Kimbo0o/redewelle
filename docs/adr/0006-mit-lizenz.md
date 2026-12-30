@@ -11,6 +11,7 @@ Redewelle ist für den Eigengebrauch gedacht, das Repo liegt auf GitHub.
 
 - MIT-Lizenz, `Copyright (c) 2026 Kimbo0o`.
 - `cargo deny` prüft im GitHub-Build, dass alle Abhängigkeiten dazu passende Lizenzen haben.
+- Die Pakete enthalten die Lizenztexte aller Bibliotheken (`THIRD-PARTY-LICENSES.txt`, erzeugt mit `cargo-about`). Der GitHub-Build prüft, dass die Datei aktuell ist.
 - Keine Signierung und keine Veröffentlichung in Stores.
 
 ## Folgen
