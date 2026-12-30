@@ -228,6 +228,9 @@ pub struct SettingsView {
 pub fn settings(app: AppHandle) -> Result<SettingsView, String> {
     let state = app.state::<State>();
     let status = app.state::<Ui>().status.lock().unwrap().clone();
+    // Nur einmal sperren: Mehrere Sperren in einem Ausdruck gelten bis zu dessen Ende und
+    // blockieren sich gegenseitig.
+    let config = state.config.lock().unwrap().clone();
     Ok(SettingsView {
         hotkey: state
             .platform
@@ -235,10 +238,10 @@ pub fn settings(app: AppHandle) -> Result<SettingsView, String> {
             .map(Platform::hotkey)
             .unwrap_or_default(),
         system_hotkey_dialog: Current::SYSTEM_HOTKEY_DIALOG,
-        microphone: state.config.lock().unwrap().microphone.clone(),
+        microphone: config.microphone,
         microphones: audio::microphones()?,
-        autostart: state.config.lock().unwrap().autostart,
-        model: state.config.lock().unwrap().model.clone(),
+        autostart: config.autostart,
+        model: config.model,
         models: MODELS.iter().map(|m| (m.id, m.label)).collect(),
         status: StatusView {
             kind: status.kind(),
