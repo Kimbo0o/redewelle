@@ -22,7 +22,7 @@ Beim ersten Start fragt GNOME nach der Taste und nach der Erlaubnis zur Fernsteu
 
 ## Bauen
 
-Fertige Pakete für Fedora, macOS und Windows entstehen bei jedem Push in GitHub Actions. Lokal unter Fedora, zum Beispiel in einer Toolbox:
+Fertige Pakete für Fedora, macOS und Windows entstehen bei jedem Push in GitHub Actions. Das macOS-Paket ist für Apple Silicon ab macOS 11. Lokal unter Fedora, zum Beispiel in einer Toolbox:
 
 ```sh
 sudo dnf install rust cargo cmake gcc-c++ clang-devel alsa-lib-devel webkit2gtk4.1-devel \
