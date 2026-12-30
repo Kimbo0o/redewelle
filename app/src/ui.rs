@@ -95,7 +95,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&line, &separator, &settings, &quit])?;
     let tray = TrayIconBuilder::with_id("whispr")
-        .icon(READY)
+        .icon_templated(READY)
         .tooltip("whispr: Bereit")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -170,7 +170,12 @@ fn render(app: &AppHandle, ui: &Ui, previous: &Status, status: &Status) -> tauri
     let text = status.text();
     let title = format!("whispr: {text}");
     if previous.kind() != status.kind() {
-        ui.tray.set_icon(Some(status.icon()))?;
+        let icon = Some(status.icon());
+        // Ohne Farbe passt macOS das Symbol selbst an eine helle oder dunkle Menüleiste an.
+        match status {
+            Status::Ready | Status::Failed(_) => ui.tray.set_icon_templated(icon)?,
+            _ => ui.tray.set_icon(icon)?,
+        }
     }
     ui.tray.set_tooltip(Some(&title))?;
     ui.line.set_text(&title)?;

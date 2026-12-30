@@ -51,7 +51,7 @@ select {
   background: #e01b24;
 }
 [data-kind="working"] .dot {
-  background: #3584e4;
+  background: #0a6cff;
 }
 [data-kind="failed"] .dot {
   background: #ff8a00;

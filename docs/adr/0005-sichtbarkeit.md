@@ -9,7 +9,7 @@ Man soll sehen, dass whispr läuft und wann es zuhört.
 
 ## Entscheidung
 
-- Ein Tray-Symbol zeigt den Zustand über die Farbe: grau bereit, rot hört zu, blau verarbeitet. Die Zustände unterscheiden sich auch in der Form.
+- Ein Tray-Symbol zeigt den Zustand über die Farbe: weiß bereit, rot hört zu, blau verarbeitet. Unter macOS färbt das System das Symbol für „bereit“ passend zur Menüleiste. Die Zustände unterscheiden sich auch in der Form.
 - Ein kleines Overlay zeigt „Hört zu“ bzw. „Verarbeitet“. Es darf dem Zielprogramm nie den Fokus nehmen, sonst scheitert das Einfügen.
 - Unter Linux laufen die Fenster über XWayland. Nur dort kann das Overlay den Fokus ablehnen und seinen Platz unten in der Mitte wählen.
 - Das Symbol ist eine Schallwelle. Tray-Symbol und Overlay wurden aus je vier Entwürfen gewählt.
