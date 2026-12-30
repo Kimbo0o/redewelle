@@ -7,6 +7,8 @@ use tauri::AppHandle;
 use crate::Event;
 
 #[cfg(target_os = "linux")]
+mod hold;
+#[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::Portal as Current;

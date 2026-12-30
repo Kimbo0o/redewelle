@@ -24,10 +24,10 @@ use tokio::{
     io::AsyncWriteExt,
     net::unix::pipe,
     sync::{Notify, mpsc, oneshot, watch},
-    time::{sleep, timeout},
+    time::{sleep, sleep_until, timeout},
 };
 
-use super::{Platform, Setup, Target};
+use super::{Platform, Setup, Target, hold::Hold};
 use crate::{Event, clipboard::Saved, log};
 
 const APP_ID: &str = "io.github.kimbo0o.whispr";
@@ -186,23 +186,36 @@ async fn listen(
         .response()?;
     show(bound.shortcuts());
 
-    let mut held = None;
+    let mut hold = Hold::default();
     loop {
+        let deadline = hold.deadline();
+        let expired = async {
+            match deadline {
+                Some(at) => sleep_until(at.into()).await,
+                None => std::future::pending().await,
+            }
+        };
         tokio::select! {
-            // GNOME meldet eine gehaltene Taste alle 30 ms erneut.
-            Some(e) = pressed.next() => if held.is_none() {
+            // In dieser Reihenfolge, damit eine wartende Meldung vor dem Ablauf zählt.
+            biased;
+            Some(e) = pressed.next() => {
                 let id = e.shortcut_id();
-                if let Some(&(id, target)) = SHORTCUTS.iter().find(|(known, _)| *known == id) {
-                    held = Some(id);
+                if let Some(&(id, target)) = SHORTCUTS.iter().find(|(known, _)| *known == id)
+                    && hold.pressed(id, Instant::now())
+                {
                     log(&format!("Taste gedrückt: {target:?}"));
                     let _ = setup.events.send(Event::Pressed(target));
                 }
-            },
-            Some(e) = released.next() => if held == Some(e.shortcut_id()) {
-                held = None;
+            }
+            Some(e) = released.next() => if hold.released(e.shortcut_id()) {
                 log("Taste losgelassen");
                 let _ = setup.events.send(Event::Released);
             },
+            () = expired => {
+                hold.expire();
+                log("Taste losgelassen (keine Wiederholung mehr)");
+                let _ = setup.events.send(Event::Released);
+            }
             Some(e) = changed.next() => show(e.shortcuts()),
             Some(()) = configure.recv() => {
                 if let Err(e) = portal.configure_shortcuts(&session, None, Default::default()).await {
