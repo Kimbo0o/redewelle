@@ -86,3 +86,31 @@ jobs:
           name: redewelle-${{ matrix.name }}
           path: target/release/bundle/${{ matrix.bundle }}/*.${{ matrix.endung }}
           if-no-files-found: error
+
+  # Nur von Hand („Run workflow“). Legt einen Entwurf an, den Tag setzt GitHub erst beim Veröffentlichen.
+  release:
+    name: Release-Entwurf
+    if: github.event_name == 'workflow_dispatch'
+    needs: [pruefen, fedora, desktop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: pakete
+          merge-multiple: true
+      - run: |
+          tag="v$(sed -n 's/^version = "\(.*\)"/\1/p' app/Cargo.toml | head -1)"
+          entwurf=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [ "$entwurf" = false ]; then
+            echo "$tag ist schon veröffentlicht. Zuerst die Version in app/Cargo.toml erhöhen."
+            exit 1
+          elif [ "$entwurf" = true ]; then
+            gh release delete "$tag" --yes
+          fi
+          gh release create "$tag" pakete/* --draft --target "$GITHUB_SHA" \
+            --title "Redewelle ${tag#v}" --notes-file .github/release-notes.md

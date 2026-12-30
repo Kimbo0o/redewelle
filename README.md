@@ -17,7 +17,7 @@
 | macOS ab 11, Apple Silicon | erprobt |
 | Windows | Paket wird gebaut, noch nicht erprobt |
 
-Fertige Pakete entstehen bei jedem Push in GitHub Actions und hängen dort am jeweiligen Lauf. Zum Herunterladen muss man bei GitHub angemeldet sein.
+Fertige Pakete stehen unter [Releases](https://github.com/Kimbo0o/redewelle/releases). Zwischenstände entstehen bei jedem Push in [GitHub Actions](https://github.com/Kimbo0o/redewelle/actions) und hängen dort am jeweiligen Lauf. Dafür muss man bei GitHub angemeldet sein.
 
 ## Einstellungen
 
@@ -77,6 +77,8 @@ Nach geänderten Abhängigkeiten die Lizenzhinweise neu erzeugen, sonst schlägt
 cargo install --locked cargo-about@0.9.3 --features cli
 cargo about generate --locked --fail -m app/Cargo.toml -c about.toml about.hbs -o THIRD-PARTY-LICENSES.txt
 ```
+
+Ein neuer Release: Version in `app/Cargo.toml` und Text in `.github/release-notes.md` anpassen, `cargo check` ausführen und pushen. Danach in GitHub Actions den Build auf `main` von Hand starten („Run workflow“). Er legt einen Entwurf mit allen Paketen an, den man prüft und veröffentlicht.
 
 Architekturentscheidungen stehen in [docs/adr](docs/adr/README.md).
 

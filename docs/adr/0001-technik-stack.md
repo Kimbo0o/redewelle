@@ -20,7 +20,7 @@ Redewelle läuft dauerhaft im Hintergrund, unter Linux, Windows und macOS. Sie b
 - Ein einzelnes Programm ohne Laufzeitumgebung; WebKitGTK bzw. WebView2 kommt vom System.
 - Zum Bauen sind CMake, ein C++-Compiler und libclang nötig.
 - `GGML_NATIVE` ist abgeschaltet, damit ein auf GitHub gebautes Paket nicht vom Prozessor des Build-Rechners abhängt. Auf x86 wird dadurch AVX2 vorausgesetzt.
-- GitHub Actions baut bei jedem Push Pakete für Fedora, macOS und Windows. Neue Versionen installiert man von Hand, Redewelle aktualisiert sich nicht selbst.
+- GitHub Actions baut bei jedem Push Pakete für Fedora, macOS und Windows. Von Hand gestartet legt der Build zusätzlich einen Release-Entwurf an, veröffentlicht wird immer von Hand. Neue Versionen installiert man von Hand, Redewelle aktualisiert sich nicht selbst.
 - Das macOS-Paket läuft nur auf Apple Silicon ab macOS 11. whisper.cpp braucht mindestens macOS 10.15, Tauri baut ohne Vorgabe für 10.13.
 
 ## Verworfen
