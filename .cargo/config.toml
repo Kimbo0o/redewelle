@@ -1,0 +1,3 @@
+# whisper.cpp nicht auf den Prozessor des Build-Rechners zuschneiden (ADR 0001).
+[env]
+GGML_NATIVE = "OFF"

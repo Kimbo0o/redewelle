@@ -1,0 +1,68 @@
+:root {
+  color-scheme: light dark;
+  font: 15px/1.4 system-ui, sans-serif;
+}
+body {
+  margin: 0;
+}
+.settings {
+  padding: 20px 24px;
+}
+label {
+  display: block;
+  margin: 18px 0 6px;
+  font-weight: 600;
+}
+button,
+select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+}
+.hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  opacity: 0.75;
+}
+#error {
+  color: light-dark(#b00020, #ff8a8a);
+}
+#status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #8a8a8a;
+}
+[data-kind="listening"] .dot {
+  background: #ff4d4d;
+}
+[data-kind="working"] .dot {
+  background: #ffc233;
+}
+[data-kind="failed"] .dot {
+  background: #ff8a00;
+}
+.overlay {
+  height: 100vh;
+  overflow: hidden;
+  background: #23303f;
+  color: #fff;
+  user-select: none;
+}
+.overlay #status {
+  height: 100%;
+  padding: 0 16px;
+}
+.overlay #status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

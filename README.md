@@ -1,0 +1,33 @@
+# whispr
+
+Taste halten, sprechen, loslassen: whispr wandelt Sprache lokal mit Whisper in Text um und fügt ihn an der Cursorposition des aktiven Programms ein.
+
+- Standardtaste ist F6. Taste und Mikrofon lassen sich über das Tray-Symbol ändern.
+- Beim ersten Start wird das Sprachmodell geladen (148 MB), danach arbeitet whispr offline.
+- Aufnahmen bleiben im Arbeitsspeicher und werden nach der Umwandlung verworfen.
+
+Stand: in Entwicklung. Fedora mit GNOME wird gerade erprobt, macOS und Windows werden bisher nur gebaut.
+
+## Fedora mit GNOME
+
+GNOME zeigt Tray-Symbole nur mit der Erweiterung „AppIndicator and KStatusNotifierItem Support“:
+
+```sh
+sudo dnf install gnome-shell-extension-appindicator
+gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com
+```
+
+Beim ersten Start fragt GNOME nach der Taste und nach der Erlaubnis zur Fernsteuerung. Letztere braucht whispr, um Text einzufügen.
+
+## Bauen
+
+Fertige Pakete für Fedora, macOS und Windows entstehen bei jedem Push in GitHub Actions. Lokal unter Fedora, zum Beispiel in einer Toolbox:
+
+```sh
+sudo dnf install rust cargo cmake gcc-c++ clang-devel alsa-lib-devel webkit2gtk4.1-devel \
+  libappindicator-gtk3-devel librsvg2-devel openssl-devel dbus-devel nodejs-npm rpm-build
+cargo test
+cd app && npx @tauri-apps/cli@2 build --bundles rpm
+```
+
+Entscheidungen stehen in [docs/adr](docs/adr/README.md).

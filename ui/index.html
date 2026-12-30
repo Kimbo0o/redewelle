@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <title>whispr – Einstellungen</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="settings.js" defer></script>
+  </head>
+  <body class="settings">
+    <p id="status" role="status"><span class="dot"></span><span id="status-text">Bereit</span></p>
+
+    <label for="hotkey">Taste zum Sprechen</label>
+    <button id="hotkey" type="button">…</button>
+    <p class="hint" id="hotkey-hint"></p>
+
+    <label for="microphone">Mikrofon</label>
+    <select id="microphone"></select>
+
+    <p id="error" role="alert"></p>
+  </body>
+</html>

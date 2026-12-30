@@ -1,0 +1,198 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod audio;
+mod config;
+mod model;
+mod platform;
+mod transcribe;
+mod ui;
+
+use std::{
+    path::PathBuf,
+    sync::{Mutex, OnceLock, mpsc},
+    thread,
+    time::Instant,
+};
+
+use tauri::{AppHandle, Manager, RunEvent};
+
+use config::Config;
+use platform::{Current, Platform, Setup};
+use transcribe::Transcriber;
+use ui::Status;
+
+pub enum Event {
+    Pressed,
+    Released,
+    Failed(String),
+}
+
+enum Job {
+    /// Modell bereitstellen, bevor zum ersten Mal gesprochen wird.
+    Prepare,
+    Transcribe(Vec<f32>),
+}
+
+pub struct State {
+    config: Mutex<Config>,
+    config_path: PathBuf,
+    data_dir: PathBuf,
+    platform: OnceLock<Current>,
+}
+
+/// Meldungen mit Zeitstempel. Erkannter Text gehört hier nicht hinein.
+pub fn log(message: &str) {
+    static START: OnceLock<Instant> = OnceLock::new();
+    let elapsed = START.get_or_init(Instant::now).elapsed();
+    eprintln!("[{:9.3}] {message}", elapsed.as_secs_f64());
+}
+
+fn main() {
+    let builder =
+        tauri::Builder::default().plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            ui::open_settings(app)
+        }));
+    #[cfg(not(target_os = "linux"))]
+    let builder = builder.plugin(tauri_plugin_global_shortcut::Builder::new().build());
+
+    builder
+        .invoke_handler(tauri::generate_handler![
+            ui::settings,
+            ui::set_microphone,
+            ui::change_hotkey
+        ])
+        .setup(|app| {
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+
+            let config_path = app.path().app_config_dir()?.join("config.json");
+            let data_dir = app.path().app_local_data_dir()?;
+            let config = Config::load(&config_path);
+            let hotkey = config.hotkey.clone();
+            app.manage(State {
+                config: Mutex::new(config),
+                config_path,
+                data_dir: data_dir.clone(),
+                platform: OnceLock::new(),
+            });
+            ui::create(app.handle())?;
+
+            let (events, received) = mpsc::channel();
+            let (jobs, queue) = mpsc::channel();
+            let _ = jobs.send(Job::Prepare);
+            let handle = app.handle().clone();
+            thread::spawn(move || record(&handle, &received, &jobs));
+            let handle = app.handle().clone();
+            thread::spawn(move || work(&handle, &queue));
+
+            let platform = Current::start(Setup {
+                app: app.handle().clone(),
+                hotkey,
+                data_dir,
+                events,
+            });
+            let _ = app.state::<State>().platform.set(platform);
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("whispr lässt sich nicht starten")
+        .run(|_, event| {
+            // Ohne Fenster weiterlaufen; nur „Beenden“ im Tray setzt einen Code.
+            if let RunEvent::ExitRequested {
+                api, code: None, ..
+            } = event
+            {
+                api.prevent_exit();
+            }
+        });
+}
+
+/// Nimmt auf, solange die Taste gehalten wird.
+fn record(app: &AppHandle, events: &mpsc::Receiver<Event>, jobs: &mpsc::Sender<Job>) {
+    let mut recording = None;
+    for event in events {
+        match event {
+            // Tastenwiederholung darf die laufende Aufnahme nicht neu starten.
+            Event::Pressed if recording.is_some() => {}
+            Event::Pressed => {
+                let microphone = app
+                    .state::<State>()
+                    .config
+                    .lock()
+                    .unwrap()
+                    .microphone
+                    .clone();
+                let start = Instant::now();
+                match audio::Recording::start(microphone.as_deref()) {
+                    Ok(started) => {
+                        log(&format!("Aufnahme läuft nach {:?}", start.elapsed()));
+                        recording = Some(started);
+                        ui::show(app, Status::Listening);
+                    }
+                    Err(e) => ui::show(app, Status::Failed(e)),
+                }
+            }
+            Event::Released => {
+                let Some(finished) = recording.take() else {
+                    continue;
+                };
+                ui::show(app, Status::Working);
+                match finished.finish() {
+                    Ok(samples) => {
+                        let _ = jobs.send(Job::Transcribe(samples));
+                    }
+                    Err(e) => ui::show(app, Status::Failed(e)),
+                }
+            }
+            Event::Failed(e) => ui::show(app, Status::Failed(e)),
+        }
+    }
+}
+
+/// Wandelt Aufnahmen der Reihe nach um und fügt den Text ein.
+fn work(app: &AppHandle, jobs: &mpsc::Receiver<Job>) {
+    let mut transcriber = None;
+    for job in jobs {
+        let result = handle(app, &mut transcriber, job);
+        ui::finish(app, result);
+    }
+}
+
+fn handle(app: &AppHandle, transcriber: &mut Option<Transcriber>, job: Job) -> Result<(), String> {
+    let state = app.state::<State>();
+    // Nach einem gescheiterten Download versucht es der nächste Tastendruck erneut.
+    let transcriber = match transcriber {
+        Some(ready) => ready,
+        None => {
+            let mut shown = None;
+            let path = model::MODEL.ensure(&state.data_dir.join("models"), |done| {
+                let percent = done * 100 / model::MODEL.size;
+                if shown.replace(percent) != Some(percent) {
+                    ui::show(app, Status::Downloading(percent));
+                }
+            })?;
+            let loaded = transcriber.insert(Transcriber::load(&path)?);
+            log("Modell geladen");
+            loaded
+        }
+    };
+    let Job::Transcribe(samples) = job else {
+        return Ok(());
+    };
+    let seconds = samples.len() as f32 / audio::WHISPER_RATE as f32;
+    let start = Instant::now();
+    let text = transcriber.transcribe(samples)?;
+    log(&format!(
+        "{seconds:.1} s Aufnahme in {:?} umgewandelt, Text: {}",
+        start.elapsed(),
+        text.is_some()
+    ));
+    match text {
+        Some(text) => state
+            .platform
+            .get()
+            .ok_or("whispr startet noch")?
+            .insert(&text),
+        None => Ok(()),
+    }
+}

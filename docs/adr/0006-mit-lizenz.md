@@ -1,0 +1,18 @@
+# 0006: MIT-Lizenz
+
+- Status: angenommen
+- Datum: 2026-12-30
+
+## Kontext
+
+whispr ist für den Eigengebrauch gedacht, das Repo liegt auf GitHub.
+
+## Entscheidung
+
+- MIT-Lizenz, `Copyright (c) 2026 Kimbo0o`.
+- `cargo deny` prüft im GitHub-Build, dass alle Abhängigkeiten dazu passende Lizenzen haben.
+- Keine Signierung und keine Veröffentlichung in Stores.
+
+## Folgen
+
+- Eine Abhängigkeit mit neuer Lizenz lässt den Build scheitern, bis sie in `deny.toml` bewusst erlaubt wird.

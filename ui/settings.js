@@ -1,0 +1,84 @@
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const byId = (id) => document.getElementById(id);
+const hotkey = byId("hotkey");
+const microphone = byId("microphone");
+
+let systemDialog = false;
+let capturing = false;
+let current = "";
+
+function showStatus({ kind, text }) {
+  document.body.dataset.kind = kind;
+  byId("status-text").textContent = text;
+}
+
+async function run(command, args) {
+  byId("error").textContent = "";
+  try {
+    return await invoke(command, args);
+  } catch (e) {
+    byId("error").textContent = String(e);
+  }
+}
+
+async function load() {
+  const view = await run("settings");
+  if (!view) return;
+  systemDialog = view.system_hotkey_dialog;
+  showStatus(view.status);
+  current = view.hotkey || "Noch nicht festgelegt";
+  if (!capturing) hotkey.textContent = current;
+  byId("hotkey-hint").textContent = systemDialog
+    ? "Die Taste wird in einem Dialog des Systems festgelegt."
+    : "Anklicken, dann die gewünschte Taste drücken. Esc bricht ab.";
+
+  microphone.replaceChildren(new Option("Standardmikrofon des Systems", ""));
+  for (const { id, name } of view.microphones) microphone.add(new Option(name, id));
+  const chosen = view.microphone ?? "";
+  if (chosen && !view.microphones.some((m) => m.id === chosen)) {
+    microphone.add(new Option("Gewähltes Mikrofon (nicht angeschlossen)", chosen));
+  }
+  microphone.value = chosen;
+}
+
+microphone.addEventListener("change", () =>
+  run("set_microphone", { id: microphone.value || null }),
+);
+
+hotkey.addEventListener("click", () => {
+  if (systemDialog) {
+    run("change_hotkey", { hotkey: "" });
+    return;
+  }
+  capturing = true;
+  hotkey.textContent = "Taste drücken …";
+});
+
+window.addEventListener("keydown", async (event) => {
+  if (!capturing) return;
+  event.preventDefault();
+  if (["Control", "Shift", "Alt", "Meta"].includes(event.key)) return;
+  capturing = false;
+  const held = event.ctrlKey || event.shiftKey || event.altKey || event.metaKey;
+  if (event.key === "Escape" && !held) {
+    hotkey.textContent = current;
+    return;
+  }
+  const keys = [
+    event.ctrlKey && "Ctrl",
+    event.altKey && "Alt",
+    event.shiftKey && "Shift",
+    event.metaKey && "Super",
+    event.code,
+  ];
+  await run("change_hotkey", { hotkey: keys.filter(Boolean).join("+") });
+  const error = byId("error").textContent;
+  await load();
+  byId("error").textContent = error;
+});
+
+listen("status", ({ payload }) => showStatus(payload));
+// Nach dem Systemdialog kann sich die Taste geändert haben.
+window.addEventListener("focus", load);
+load();
