@@ -20,6 +20,7 @@ Redewelle runs permanently in the background on Linux, Windows and macOS. It nee
 - A single program without a runtime environment; WebKitGTK or WebView2 comes from the system.
 - Building requires CMake, a C++ compiler and libclang.
 - `GGML_NATIVE` is turned off, so that a package built on GitHub does not depend on the CPU of the build machine. On x86 this makes AVX2 a requirement.
+- On Windows, `.cargo/whisper.cmake` turns on compiler optimization for whisper.cpp, because the `cmake` crate drops it with Visual Studio. Without it, transcription is about 12 times slower. The GitHub build checks this.
 - GitHub Actions builds packages for Fedora, macOS and Windows on every push. When started by hand, the build also creates a draft release; publishing is always done by hand. New versions are installed by hand, Redewelle does not update itself.
 - The macOS package only runs on Apple Silicon with macOS 11 or later. whisper.cpp needs at least macOS 10.15, while Tauri builds for 10.13 by default.
 

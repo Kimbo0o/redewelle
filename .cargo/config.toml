@@ -1,3 +1,5 @@
 # Do not tailor whisper.cpp to the CPU of the build machine (ADR 0001).
 [env]
 GGML_NATIVE = "OFF"
+# Turn on compiler optimization on Windows. whisper-rs passes `CMAKE_…` on to CMake.
+CMAKE_PROJECT_INCLUDE = { value = ".cargo/whisper.cmake", relative = true }

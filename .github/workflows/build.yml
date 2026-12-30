@@ -77,10 +77,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Increase after changing .cargo/whisper.cmake, otherwise the old whisper.cpp is reused.
+          prefix-key: v1-rust
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
       - run: npx --yes "$TAURI_CLI" build --bundles ${{ matrix.bundle }}
         working-directory: app
+      - name: Check that whisper.cpp is optimized
+        if: matrix.name == 'Windows'
+        run: |
+          project=$(find target/release/build -name ggml-cpu.vcxproj)
+          sed -n "/<ItemDefinitionGroup.*'Release|x64'/,/<\/ItemDefinitionGroup>/p" "$project" |
+            grep '<Optimization>MaxSpeed</Optimization>'
       - uses: actions/upload-artifact@v7
         with:
           name: redewelle-${{ matrix.name }}
