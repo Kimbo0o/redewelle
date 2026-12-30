@@ -172,7 +172,9 @@ async fn listen(
         let key = |id| {
             let shortcut = shortcuts.iter().find(|s| s.id() == id)?;
             let text = shortcut.trigger_description();
-            Some(text.strip_prefix("Press ").unwrap_or(text).to_owned())
+            let text = text.strip_prefix("Press ").unwrap_or(text);
+            // GNOME schreibt „<Shift>F6“.
+            Some(text.replace('<', "").replace('>', "+"))
         };
         let [program, terminal] = SHORTCUTS.map(|(id, _)| key(id).unwrap_or_default());
         log(&format!(
